@@ -2,3 +2,5 @@
 /php/classes/modQlformSomethingCompletelyDifferent.php
 /php/classes/modQlformValidation.php
 /php/classes/modQlformPreprocessData.php
+/vendor/
+/.phpunit.cache/

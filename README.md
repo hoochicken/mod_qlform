@@ -868,3 +868,23 @@ Use {{ and }} instead of < and >. So you can generate a link as follows:
 ~~~
 
 The history: One nice supportee asked me about the link. And I got so annoyed by the stripped off tags during the tests, that I programmed a workaround. So thank you, Marianna, for stepping on my toes:-)
+
+## Development: running the tests
+
+The module is tested with PHPUnit against the Joomla 6 libraries of a real installation
+(by default the site the module lives in, `modules/mod_qlform` -> `../..`).
+
+~~~bash
+docker compose run --rm test
+# other Joomla 6 root:
+JOOMLA_ROOT=/path/to/joomla docker compose run --rm test
+~~~
+
+What is covered:
+
+* `tests/Unit/Package`: manifest, update file, packaged files, language keys, no Joomla 5 / compat-plugin APIs, PSR-4 layout, no BOMs
+* `tests/Unit/Admin`: the module's backend form incl. custom fields and validation rules (loaded via `addfieldprefix` / `addruleprefix`)
+* `tests/Unit/Helper`: request flow (validation, honeypot, e-mail, recipient switch, send copy, redirect, messages), database, Joomla messages, mailer
+* `tests/Unit/Module`: boots the module via `services/provider.php` like Joomla does (incl. the `com_ajax` helper) and renders it through the dispatcher and templates
+
+The render tests use the templates of the module installed in `JOOMLA_ROOT`; they are skipped if those differ from the working copy.
