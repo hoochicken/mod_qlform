@@ -38,11 +38,8 @@ class modQlformMailer
             $mailer->addRecipient($to);
             $mailer->setSubject($subject);
             $mailer->setBody($message);
-            $mailer->setSender([
-                $params['emailsender'],
-                $params['emailsender'],
-            ]);
-            $mailer->addReplyTo($params['emailreplyto']);
+            $mailer->setSender((string)$params['emailsender'], (string)$params['emailsender']);
+            $mailer->addReplyTo((string)$params['emailreplyto']);
             if (isset($this->files) && is_array($this->files) && 0 < count($this->files)) {
                 foreach ($this->files as $k => $file) {
                     if (!isset($file['fileChecked']) || !$file['fileChecked']) {
@@ -56,7 +53,7 @@ class modQlformMailer
                 $this->arrMessages[] = $this->mailAsString($message, $mailer);
             }
             return true === $mailer->send();
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             $this->arrMessages[] = $e->getMessage();
             return false;
         }

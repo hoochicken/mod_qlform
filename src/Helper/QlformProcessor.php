@@ -141,7 +141,7 @@ class QlformProcessor
                     unset($recipientAll[$k]);
                     continue;
                 }
-                $mailSent[$k] = $this->mail($emailAdress, Text::_($this->params->get('emailsubject')), $dataJsonified, $form, '', (bool)$this->params->get('emaillabels', true));
+                $mailSent[$k] = $this->mail($emailAdress, Text::_((string)$this->params->get('emailsubject')), $dataJsonified, $form, '', (bool)$this->params->get('emaillabels', true));
             }
         } catch (\Exception $e) {
             $this->setMessage($e->getMessage());
@@ -264,7 +264,7 @@ class QlformProcessor
         if (1 == $this->params->get('user_email', 0)) $this->arrFields[] = ['name' => 'user_email', 'type' => 'hidden', 'default' => $this->getUserData('email'),];
         if (1 == $this->params->get('article_id', 0)) $this->arrFields[] = ['name' => 'article_id', 'type' => 'hidden', 'default' => $this->getArticleData('id'),];
         if (1 == $this->params->get('article_title', 0)) $this->arrFields[] = ['name' => 'article_title', 'type' => 'hidden', 'default' => $this->getArticleData('title'),];
-        if (1 == $this->params->get('captcha2', 0)) $this->arrFields[] = ['name' => 'captcha', 'type' => 'captcha', 'label' => Text::_($this->params->get('captchalabel', 'MOD_QLFORM_CAPTCHA_LABEL')), 'validate' => 'captcha'];
+        if (1 == $this->params->get('captcha2', 0)) $this->arrFields[] = ['name' => 'captcha', 'type' => 'captcha', 'label' => Text::_((string)$this->params->get('captchalabel', 'MOD_QLFORM_CAPTCHA_LABEL')), 'validate' => 'captcha'];
         if (1 != $this->params->get('todoSendcopy')) return;
         switch ($this->params->get('sendcopyType', 1)) {
             /*checkbox, unchecked*/
@@ -357,11 +357,22 @@ class QlformProcessor
      */
     public function getForm(string $str_xml, $id)
     {
-        $this->obj_form  = new modelModqlform();
+        $this->obj_form  = new modelModqlform(['dbo' => $this->dbDriver]);
+        // without MVCFactory the model has no dispatcher (deprecated in J6, exception in J7)
+        $this->obj_form->setDispatcher($this->app->getDispatcher());
         $this->obj_form->form_name = 'qlform' . $id;
         $this->obj_form->setFormControl($this->formControl);
         $this->obj_form->str_xml = $str_xml;
-        $form = $this->obj_form->getForm();
+        // broken xml: no php warnings on the page, the message below is shown instead
+        $libxmlErrors = libxml_use_internal_errors(true);
+        try {
+            $form = $this->obj_form->getForm();
+        } catch (\RuntimeException $e) {
+            $form = false;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($libxmlErrors);
+        }
         if ($form instanceof Form) return $this->form = $form;
         $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_NO_FORM_GIVEN')];
         return false;
@@ -752,20 +763,21 @@ class QlformProcessor
 
     public function captchaDefault()
     {
-        $objCaptchaToBeUsed = $objCaptchaConfig = (string)$this->app->get('captcha', '');
-        $showCaptcha = 0;
-        if ('' != $objCaptchaConfig && '' == $this->params->get('captcha', '0')) {
-            $showCaptcha = 1;
-            $objCaptchaToBeUsed = $objCaptchaConfig;
-        } elseif ('' == $this->params->get('captcha', '0')) {
-            $showCaptcha = 1;
-            $objCaptchaToBeUsed = $objCaptchaConfig;
-        } elseif ('0' !== $this->params->get('captcha', '0')) {
-            $showCaptcha = 1;
-            $objCaptchaToBeUsed = $this->params->get('captcha', '0');
+        // Registry::get() returns the default for '' - so read the raw value:
+        // '' = use global default captcha, '0' = no captcha, else = captcha plugin name
+        $setting = (string)($this->params->toArray()['captcha'] ?? '0');
+        $global = (string)$this->app->get('captcha', '');
+
+        if ('' === $setting) {
+            $this->captchaToBeUsed = $global;
+            return ('' !== $global && '0' !== $global) ? 1 : 0;
         }
-        $this->captchaToBeUsed = (string)$objCaptchaToBeUsed;
-        return $showCaptcha;
+        if ('0' === $setting) {
+            $this->captchaToBeUsed = '';
+            return 0;
+        }
+        $this->captchaToBeUsed = $setting;
+        return 1;
     }
 
 
@@ -922,7 +934,7 @@ class QlformProcessor
         $data = $this->prepareDataWithXml($data, $this->form, $this->params->get('jmessagelabels', 1));
         $obj_jmessager = new modQlformJmessages($this->db);
         $message = $obj_jmessager->getDataAsString($data, $this->params->get('jmessagestringtype', 'json'), $this->params->get('jmessagestringseparator', '#'));
-        $subject = Text::_($this->params->get('jmessagesubject', 'qlform message'));
+        $subject = Text::_((string)$this->params->get('jmessagesubject', 'qlform message'));
         $subject = $obj_jmessager->getSubject($subject, $data, $this->params->get('jmessagesubject2', ''));
         $obj_jmessager->saveData($recipientId, $senderId, $subject, $message);
         return true;

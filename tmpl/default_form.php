@@ -35,7 +35,7 @@ foreach (PluginHelper::getPlugin('captcha') as $plugin) {
     }
 } ?>
 
-<form method="post" action="<?= Text::_(htmlspecialchars($params->get('action'))); ?>"
+<form method="post" action="<?= Text::_(htmlspecialchars((string)$params->get('action', ''))); ?>"
       id="mod_qlform_<?= $module->id; ?>"
       class="<?= $params->get('formclass', 'form-horizontal'); ?> form-validate" <?php if (1 == $params->get('fileupload_enabled') || 1 == $params->get('fileemail_enabled')) echo ' enctype="multipart/form-data" '; ?>>
     <?php
@@ -88,7 +88,7 @@ foreach (PluginHelper::getPlugin('captcha') as $plugin) {
     <div class="submit control-group">
         <div class="controls">
             <button class="btn btn-large btn-primary submit <?php if (1 == $params->get('ajax', 0)) echo 'ajax'; ?>" onclick="<?= $onclick; ?>"
-                    type="submit"><?= htmlspecialchars(Text::_($params->get('submit'))); ?></button>
+                    type="submit"><?= htmlspecialchars(Text::_((string)$params->get('submit'))); ?></button>
         </div>
     </div>
     <?php if ($boolFieldModuleId || 1 == $params->get('ajax', 0)) : ?>

@@ -389,7 +389,7 @@ class QlformHelper implements DatabaseAwareInterface
                 $fieldvalue = (string)($data[$params->get('switchsendcopyfieldname', '')] ?? '');
                 $pretext = $objHelper->unfoldByPretextSwitch($pretext, $fieldvalue);
             }
-            $objHelper->mail((string)$data[$sendcopyField], Text::_('MOD_QLFORM_COPY') . ': ' . Text::_($params->get('emailsubject')), $dataWithoutServer, $objForm, $pretext, (bool)$params->get('sendcopylabels', true), true);
+            $objHelper->mail((string)$data[$sendcopyField], Text::_('MOD_QLFORM_COPY') . ': ' . Text::_((string)$params->get('emailsubject')), $dataWithoutServer, $objForm, $pretext, (bool)$params->get('sendcopylabels', true), true);
         }
 
         /* REDIRECT */

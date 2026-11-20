@@ -46,15 +46,9 @@ class FoldernameRule extends FormRule
     public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null)
     {
         try {
-            $inputApp = Factory::getApplication()->getInput();
-            $jform = $inputApp->get('jform', [], 'array');
-            if (!is_array($jform) || !isset($jform['params'])) {
-                throw new \Exception(Text::_('MOD_QLFORM_MSG_FOLDERNAMEINVALID'));
-            }
-            if (!isset($jform['params']['fileupload_enabled'])) {
-                return true;
-            }
-            if (isset($jform['params']['fileupload_enabled']) && 0 == $jform['params']['fileupload_enabled']) {
+            // the data being validated (not the raw request)
+            $params = (array)($input ? $input->get('params', []) : []);
+            if (empty($params['fileupload_enabled'])) {
                 return true;
             }
             if (!preg_match('?[a-zA-Z0-9_\-/]*$?', $value)) {

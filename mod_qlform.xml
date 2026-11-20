@@ -723,16 +723,6 @@
                     <option value="0">JNO</option>
                 </field>
                 <field
-                        name="user_id"
-                        type="radio"
-                        class="btn-group"
-                        default="0"
-                        label="MOD_QLFORM_USERID_LABEL"
-                        description="MOD_QLFORM_USERID_DESC">
-                    <option value="1">JYES</option>
-                    <option value="0">JNO</option>
-                </field>
-                <field
                         name="user_email"
                         type="radio"
                         class="btn-group"

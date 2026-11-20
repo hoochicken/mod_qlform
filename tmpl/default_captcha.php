@@ -17,10 +17,10 @@ defined('_JEXEC') or die;
 <fieldset id="fieldsetCaptcha">
     <div class="control-group captcha">
         <?php if ('' != $params->get('captchalabel') && 1 != $params->get('captchaLabelswithin')) : ?>
-            <label class="control-label" for="captcha"><?php echo Text::_($params->get('captchalabel')); ?></label>
+            <label class="control-label" for="captcha"><?php echo Text::_((string)$params->get('captchalabel')); ?></label>
         <?php endif; ?>
         <?php if ('' != $params->get('captchadesc')): ?>
-            <label class="control-label" for="captcha"><?php echo Text::_($params->get('captchadesc')); ?></label>
+            <label class="control-label" for="captcha"><?php echo Text::_((string)$params->get('captchadesc')); ?></label>
         <?php endif; ?>
         <div class="controls">
             <?php echo $objCaptcha->display($objHelper->formControl . '[captcha]', 'id_captcha', 'strClass'); ?>
