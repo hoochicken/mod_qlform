@@ -32,7 +32,7 @@ class FormModel extends BaseFormModel
      *
      * @since   11.1
      */
-    public function getForm($data = [], $loadData = true)
+    public function getForm($data = [], $loadData = true): Form|false
     {
         // Get the form.
         if (empty($this->form_name)) $this->form_name = 'form' . md5((string)rand(0, 1000));
@@ -48,14 +48,14 @@ class FormModel extends BaseFormModel
      * @return    bool            true on success, false on failure
      * @since    1.6
      */
-    function check($data)
+    public function check(array $data): bool
     {
         $form = $this->getForm();
         if (!$form instanceof Form) return false;
         return true === $form->validate($data) && 0 === count($form->getErrors());
     }
 
-    public function setFormControl($str)
+    public function setFormControl(string $str): void
     {
         $this->formControl = $str;
     }

@@ -250,12 +250,12 @@ final class SupportClassesTest extends QlformTestCase
     #[DataProvider('jmessageFormatProvider')]
     public function testJmessageFormats(string $type, string $expected): void
     {
-        $this->assertSame($expected, (new JmessageSender(null))->getDataAsString(self::labelled(['name' => 'Ann']), $type, '#'));
+        $this->assertSame($expected, (new JmessageSender($this->createMock(FormDatabaseInterface::class)))->getDataAsString(self::labelled(['name' => 'Ann']), $type, '#'));
     }
 
     public function testJmessageSubjectAppendsFieldValues(): void
     {
-        $subject = (new JmessageSender(null))->getSubject('Contact', self::labelled(['name' => 'Ann', 'email' => 'a@b.c']), 'name, missing');
+        $subject = (new JmessageSender($this->createMock(FormDatabaseInterface::class)))->getSubject('Contact', self::labelled(['name' => 'Ann', 'email' => 'a@b.c']), 'name, missing');
         $this->assertSame('Contact - Ann', $subject);
     }
 

@@ -30,7 +30,7 @@ class Mailer
         $this->separator2 = "\n";
     }
 
-    public function mail(string $to, string $subject, array $data, $params, string $message = '', bool $emaildisplay = false): bool
+    public function mail(string $to, string $subject, array $data, array $params, string $message = '', bool $emaildisplay = false): bool
     {
         try {
             $message = $this->generateMail($data, $subject, $message);
@@ -50,7 +50,7 @@ class Mailer
                 $this->files = [];
             }
             if ($emaildisplay) {
-                $this->arrMessages[] = $this->mailAsString($message, $mailer);
+                $this->arrMessages[] = $this->mailAsString($message);
             }
             return true === $mailer->send();
         } catch (\Throwable $e) {
@@ -59,20 +59,20 @@ class Mailer
         }
     }
 
-    public function mailAsString($message, $mail = '')
+    public function mailAsString(string $message): string
     {
         return '<span style=\'font-family:courier\'>' . preg_replace("/\\n/", '<br />', $message) . '</span>';
         // echo '<pre>'; print_r($mail); echo '</pre>';
     }
 
-    public function generateMail(array $data, string $subject, string $body = '')
+    public function generateMail(array $data, string $subject, string $body = ''): string
     {
         $headline = $this->generateMailHeadline($data, $subject);
         $body .= $this->generateMailBody($data);
         return $headline . $body;
     }
 
-    public function generateMailHeadline(array $data, string $subject)
+    public function generateMailHeadline(array $data, string $subject): string
     {
         $headline = $subject . "\n\n";
         if (isset($data['subject']) && isset($data['subject']['data'])) $headline .= $data['subject']['data'] . "\n";

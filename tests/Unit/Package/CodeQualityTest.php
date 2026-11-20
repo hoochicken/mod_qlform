@@ -124,6 +124,65 @@ final class CodeQualityTest extends TestCase
         }
     }
 
+    /** no implicit "public": every method declares its visibility */
+    public function testEveryMethodHasExplicitVisibility(): void
+    {
+        $implicit = [];
+        foreach (self::srcClasses() as $relative => $class) {
+            foreach (file(self::ROOT . '/src/' . $relative) as $no => $line) {
+                if (preg_match('/^\s*(static\s+|abstract\s+|final\s+)*function\s+\w+\s*\(/', $line)) {
+                    $implicit[] = "$relative:" . ($no + 1) . ' ' . trim($line);
+                }
+            }
+        }
+        $this->assertSame([], $implicit);
+    }
+
+    /**
+     * every method has a return type and typed parameters -
+     * except parameters of overridden Joomla core methods, where the parent has no type (PHP forbids narrowing)
+     */
+    public function testEveryMethodIsTyped(): void
+    {
+        $untyped = [];
+        foreach (self::srcClasses() as $class) {
+            $reflection = new \ReflectionClass($class);
+            foreach ($reflection->getMethods() as $method) {
+                // inherited, or from a (Joomla) trait
+                if ($method->getDeclaringClass()->getName() !== $class || $method->getFileName() !== $reflection->getFileName()) {
+                    continue;
+                }
+                $name = $reflection->getShortName() . '::' . $method->getName();
+                if ('__construct' !== $method->getName() && !$method->hasReturnType()) {
+                    $untyped[] = "$name(): no return type";
+                }
+                $parent = self::overriddenCoreMethod($method);
+                foreach ($method->getParameters() as $i => $parameter) {
+                    if ($parameter->hasType()) {
+                        continue;
+                    }
+                    $parentParameter = $parent?->getParameters()[$i] ?? null;
+                    if ($parentParameter && !$parentParameter->hasType()) {
+                        continue;
+                    }
+                    $untyped[] = "$name(\${$parameter->getName()}): no type";
+                }
+            }
+        }
+        $this->assertSame([], $untyped);
+    }
+
+    private static function overriddenCoreMethod(\ReflectionMethod $method): ?\ReflectionMethod
+    {
+        $class = $method->getDeclaringClass();
+        foreach (array_merge([$class->getParentClass() ?: null], $class->getInterfaces()) as $parent) {
+            if ($parent && !str_starts_with($parent->getName(), 'QlformNamespace\\') && $parent->hasMethod($method->getName())) {
+                return $parent->getMethod($method->getName());
+            }
+        }
+        return null;
+    }
+
     /** custom class templates must compile, the user just renames them */
     public function testCustomClassTemplatesCompile(): void
     {

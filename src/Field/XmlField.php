@@ -21,7 +21,7 @@ class XmlField extends FormField
 {
     protected $type = 'Xml';
 
-    protected function getInput()
+    protected function getInput(): string
     {
         return '<textarea class="form-control" style="width:100%;min-height:400px;font-family:monospace;" name="' . $this->name . '" id="' . $this->id . '">'
             . htmlspecialchars((string)$this->value, ENT_COMPAT, 'UTF-8')

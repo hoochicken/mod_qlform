@@ -57,15 +57,15 @@ class FormProcessor
     public string $formControl;
     public ?FormDatabaseInterface $objDatabase = null;
     public ?FormDatabaseInterface $objDatabaseexternal = null;
-    public $obj_processor;
+    public ?object $obj_processor = null;
     public ?string $captchaToBeUsed = null;
     public FormModel $obj_form;
     public string $linebreak = "\n";
     private FormDatabaseInterface $db;
     private DatabaseInterface $dbDriver;
     private CMSApplicationInterface $app;
-    private $dbInsertId = null;
-    private $dbExternalInsertId = null;
+    private mixed $dbInsertId = null;
+    private mixed $dbExternalInsertId = null;
 
     /**
      * constructor
@@ -130,7 +130,7 @@ class FormProcessor
      * @param array $data complete data, gets 'filesSendViaEmail' added
      * @return void
      */
-    public function sendEmails(array $dataJsonified, array $dataToValidate, $form, array &$data): void
+    public function sendEmails(array $dataJsonified, array $dataToValidate, Form $form, array &$data): void
     {
         $emailMapping = $this->cleanArrayByString((string)$this->params->get('emailrecipient', ''));
         $recipientAll = $this->getEmailAdressesFromMapping($emailMapping);
@@ -187,12 +187,15 @@ class FormProcessor
      * @param $form
      * @return bool true on success, false on failure
      */
-    public function doSomethingElse($data, $module, $form)
+    public function doSomethingElse(array $data, \stdClass $module, ?Form $form): bool
     {
         if (!$this->checkIfCustomExists('QlformNamespace\Module\Qlform\Site\Helper\modQlformSomethingElse')) return false;
         $obj = new modQlformSomethingElse($data, $this->params, $module, $form);
-        if ($obj->doSomethingElse()) $this->arrMessages[] = ['warning' => 0, 'str' => Text::_('MOD_QLFORM_SOMETHINGELSEWORKEDOUTFINE')];
-        else $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_SOMETHINGELSEDIDNOTWORK')];
+        $success = (bool)$obj->doSomethingElse();
+        $this->arrMessages[] = $success
+            ? ['warning' => 0, 'str' => Text::_('MOD_QLFORM_SOMETHINGELSEWORKEDOUTFINE')]
+            : ['warning' => 1, 'str' => Text::_('MOD_QLFORM_SOMETHINGELSEDIDNOTWORK')];
+        return $success;
     }
 
     /**
@@ -202,12 +205,15 @@ class FormProcessor
      * @param $form
      * @return bool
      */
-    public function doSomethingCompletelyDifferent($data, $module, $form)
+    public function doSomethingCompletelyDifferent(array $data, \stdClass $module, ?Form $form): bool
     {
         if (!$this->checkIfCustomExists('QlformNamespace\Module\Qlform\Site\Helper\modQlFormSomethingCompletelyDifferent')) return false;
         $obj = new modQlFormSomethingCompletelyDifferent($data, $this->params, $module, $form);
-        if ($obj->doSomethingCompletelyDifferent()) $this->arrMessages[] = ['warning' => 0, 'str' => Text::_('MOD_QLFORM_SOMETHINGCOMPLETELYDIFFERENTWORKEDOUTFINE')];
-        else $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_SOMETHINGCOMPLETELYDIFFERENTDIDNOTWORK')];
+        $success = (bool)$obj->doSomethingCompletelyDifferent();
+        $this->arrMessages[] = $success
+            ? ['warning' => 0, 'str' => Text::_('MOD_QLFORM_SOMETHINGCOMPLETELYDIFFERENTWORKEDOUTFINE')]
+            : ['warning' => 1, 'str' => Text::_('MOD_QLFORM_SOMETHINGCOMPLETELYDIFFERENTDIDNOTWORK')];
+        return $success;
     }
 
     /**
@@ -218,15 +224,15 @@ class FormProcessor
      * @param string $type
      * @return false|string
      */
-    public function dump($data, $type = 'var_dump')
+    public function dump(mixed $data, string $type = 'var_dump'): string
     {
+        $str_data = '';
         if ('var_dump' === $type) {
             ob_start();
             var_dump($data);
-            $str_data = ob_get_contents();
+            $str_data = (string)ob_get_contents();
             ob_end_clean();
         } elseif ('foreachstring' === $type) {
-            $str_data = '';
             foreach ($data as $k => $v) {
                 $str_data .= 'col[' . $k . ']=>' . $v . '<br />';
             }
@@ -240,7 +246,7 @@ class FormProcessor
      * @param string $str_content of param cell
      * @return string $str_xml
      */
-    public function transformText($str_content)
+    public function transformText(string $str_content): string
     {
         $str_xml = $str_content;
         $str_xml = preg_replace("/\[/", "<", $str_xml);
@@ -251,7 +257,7 @@ class FormProcessor
     /**
      * method to get and manipulize server data
      */
-    public function getServerData($ipSecure)
+    public function getServerData(?bool $ipSecure = false): array
     {
         $server = $this->app->getInput()->server->getArray();
         if (1 != $ipSecure) return $server;
@@ -265,7 +271,7 @@ class FormProcessor
     /**
      *
      */
-    public function createAdditionalFields()
+    public function createAdditionalFields(): void
     {
         /*adding fields*/
         if (1 == $this->params->get('user_id', 0)) $this->arrFields[] = ['name' => 'user_id', 'type' => 'hidden', 'default' => $this->getUserData('id'),];
@@ -321,7 +327,7 @@ class FormProcessor
         return str_replace('<<fieldset', '<fieldset', $xml);
     }
 
-    private function getArticleData($field)
+    private function getArticleData(string $field): mixed
     {
         $input = $this->app->getInput();
         $option = $input->getString('option', '');
@@ -337,7 +343,7 @@ class FormProcessor
         return $articleTable->$field ?? null;
     }
 
-    private function getUserData($field)
+    private function getUserData(string $field): mixed
     {
         $user = $this->app->getIdentity();
         return $user->$field ?? false;
@@ -348,7 +354,7 @@ class FormProcessor
      * @param string $str_xml
      * @return object xml
      */
-    private function getXml($str_xml)
+    private function getXml(string $str_xml): \SimpleXMLElement|false
     {
         return simplexml_load_string($str_xml);
     }
@@ -363,7 +369,7 @@ class FormProcessor
      * @return    mixed    $form        JForm object on success, false on failure
      * @since    1.6
      */
-    public function getForm(string $str_xml, $id)
+    public function getForm(string $str_xml, int $id): Form|false
     {
         $this->obj_form  = new FormModel(['dbo' => $this->dbDriver]);
         // without MVCFactory the model has no dispatcher (deprecated in J6, exception in J7)
@@ -430,7 +436,7 @@ class FormProcessor
      * @return    mixed    $form        JForm object on success, false on failure
      * @since    1.6
      */
-    public function validate($data)
+    public function validate(array $data): bool
     {
         /*no validation due to params*/
         if (0 == $this->params->get('validate', 1)) return true;
@@ -439,7 +445,7 @@ class FormProcessor
         if (2 == $this->params->get('validate', 1) || 3 == $this->params->get('validate', 1)) {
             if (!$this->checkIfCustomExists('QlformNamespace\Module\Qlform\Site\Helper\modQlformValidation')) return false;
             $obj_validator = new modQlformValidation($data, $this->params, $this->module, $this->form);
-            $validatedCustom = $obj_validator->validate();
+            $validatedCustom = (bool)$obj_validator->validate();
         }
         if (false == $validated || (isset($validatedCustom) && false == $validatedCustom)) {
             $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_VALIDATION_FAILED')];
@@ -449,7 +455,7 @@ class FormProcessor
         return $validated;
     }
 
-    private function checkIfCustomExists($str)
+    private function checkIfCustomExists(string $str): bool
     {
         if (class_exists($str)) return true;
         $this->arrMessages[] = ['warning' => 1, 'str' => Text::sprintf('MOD_QLFORM_MSG_CLASSNOTFOUND', $str)];
@@ -461,7 +467,7 @@ class FormProcessor
      *
      * @since    1.6
      */
-    public function raiseFormErrors()
+    public function raiseFormErrors(): void
     {
         if (isset($this->obj_form->formErrors) && is_array($this->obj_form->formErrors))
             foreach ($this->obj_form->formErrors as $k => $v) $this->arrMessages[] = ['warning' => 1, 'str' => $v->getMessage()];
@@ -474,10 +480,9 @@ class FormProcessor
      * @return
      * @since    1.6
      */
-    public function displayMessages($type)
+    public function displayMessages(int|string|null $type): string
     {
-        $obj_messager = new MessageDisplay($this->arrMessages, $type);
-        if (isset($obj_messager->message) && !empty($obj_messager->message)) return $obj_messager->message;
+        return (new MessageDisplay($this->arrMessages, $type))->message;
     }
 
     /**
@@ -487,7 +492,7 @@ class FormProcessor
      * @return void
      * @since    1.6
      */
-    public function setMessage($strMessage)
+    public function setMessage(string $strMessage): void
     {
         $this->arrMessages[] = ['str' => $strMessage];
     }
@@ -552,7 +557,7 @@ class FormProcessor
      * @return  bool    true on success, false on failure
      *
      */
-    public function compareTableToData($arrTableFields, $str_xml, $showErrors, $table, $fieldCreated, $strDatabase)
+    public function compareTableToData(array $arrTableFields, string $str_xml, bool $showErrors, string $table, bool $fieldCreated, string $strDatabase): bool
     {
         $xml = $this->getXML($str_xml);
         $arrFormFields = array_flip($this->getFields($xml));
@@ -575,7 +580,7 @@ class FormProcessor
      * @param $xml
      * @return  mixed    array with table cols on success, false on failure
      */
-    public function getFields($xml)
+    public function getFields(\SimpleXMLElement|false $xml): array
     {
         $arr = [];
         if (!is_object($xml)) return $arr;
@@ -613,7 +618,7 @@ class FormProcessor
         return $recipients;
     }
 
-    public function mail(string $recipient, string $subject, array $data, $form, string $pretext = '', bool $labels = true, bool $copy = false): bool
+    public function mail(string $recipient, string $subject, array $data, Form $form, string $pretext = '', bool $labels = true, bool $copy = false): bool
     {
         $paramsMail = $this->mailPrepareParams($data, $copy);
         $data = $this->prepareDataWithXml($data, $form, $labels);
@@ -655,7 +660,7 @@ class FormProcessor
      * @param int $labels boolean, if labels of form oder fireldnames shall be set
      * @return  array   $dataWithLabel
      */
-    public function prepareDataWithXml($data, $form, $labels = 1)
+    public function prepareDataWithXml(array $data, Form $form, bool $labels = true): array
     {
         $dataWithLabel = [];
         foreach ($data as $k => $v) {
@@ -677,7 +682,7 @@ class FormProcessor
      * @param int $copy
      * @return  array   $dataWithLabel
      */
-    public function mailPrepareParams($data, $copy = false)
+    public function mailPrepareParams(array $data, bool $copy = false): array
     {
         $arrMailParams = [];
 
@@ -720,7 +725,7 @@ class FormProcessor
         return $arrMailParams;
     }
 
-    public function getCaptcha()
+    public function getCaptcha(): ?Captcha
     {
         $plgn = $this->captchaToBeUsed ?? $this->params->get('captcha', $this->app->get('captcha', '0'));
         try {
@@ -735,7 +740,7 @@ class FormProcessor
         return clone $objCaptcha;
     }
 
-    public function captchaDefault()
+    public function captchaDefault(): int
     {
         // Registry::get() returns the default for '' - so read the raw value:
         // '' = use global default captcha, '0' = no captcha, else = captcha plugin name
@@ -758,7 +763,7 @@ class FormProcessor
     /**
      * Method to check if folder exists and generates it eventually
      */
-    public function checkTmpQlform($folder)
+    public function checkTmpQlform(string $folder): void
     {
         if (!is_dir($folder)) {
             mkdir($folder);
@@ -771,7 +776,7 @@ class FormProcessor
     /**
      * Method to check for old files and to remove them
      */
-    public function checkTmpQlformFiles($folder)
+    public function checkTmpQlformFiles(string $folder): void
     {
         $handle = opendir($folder);
         while ($file = readdir($handle)) {
@@ -791,7 +796,7 @@ class FormProcessor
      * @return bool
      * @since    1.6
      */
-    public function checkCaptcha($objCaptcha, $data)
+    public function checkCaptcha(?Captcha $objCaptcha, array $data): bool
     {
         if (!$objCaptcha instanceof Captcha) return false;
         if (!$objCaptcha->checkAnswer(isset($data['captcha']) ? $data['captcha'] : null)) {
@@ -809,7 +814,7 @@ class FormProcessor
      * @param string $index2 index of second subarray to be merged
      * @return mixed $mergedArray array containing elements of former subarray on success, false on failure
      */
-    function mergeSubarrays($array, $index1, $index2)
+    public function mergeSubarrays(array $array, string $index1, string $index2): array|false
     {
         if (isset($array[$index1]) && is_array($array[$index1]) && isset($array[$index2]) && is_array($array[$index2])) $mergedArray = array_merge($array[$index1], $array[$index2]);
         else if (isset($array[$index1]) && is_array($array[$index1])) $mergedArray = $array[$index1];
@@ -824,7 +829,7 @@ class FormProcessor
      * @param array $array multidimensional array
      * @return array $array array containing subarray as jsonified strings
      */
-    function subarrayToJson($array)
+    public function subarrayToJson(?array $array): array
     {
         if (!is_array($array)) {
             return [];
@@ -843,7 +848,7 @@ class FormProcessor
      * @param array $array multidimensional array
      * @return array $array array containing subarray as jsonified strings
      */
-    function subarrayOffJson($array)
+    public function subarrayOffJson(?array $array): array
     {
         if (is_array($array)) {
             foreach ($array as $k => $v) {
@@ -859,7 +864,7 @@ class FormProcessor
      * @param array $array array whose values has quotes
      * @return array $array array containing subarray as jsonified strings
      */
-    function stripQuotesInArrayValue($array)
+    public function stripQuotesInArrayValue(array $array): array
     {
         //if (is_array($array)) while (list($k,$v)=each($array)) $array[$k]=preg_replace("/\"/","'",$v);
         if (is_array($array)) foreach ($array as $k => $v) $array[$k] = preg_replace("/\"/", "'", $v);
@@ -872,7 +877,7 @@ class FormProcessor
      * @param $data
      * @return bool $array array containing subarray as jsonified strings
      */
-    public function sendJmessageAll($data)
+    public function sendJmessageAll(array $data): void
     {
         $recipient = $this->params->get('jmessagerecipient', 0);
         $recipients_additional = $this->params->get('jmessagerecipients_additional', 0);
@@ -894,7 +899,7 @@ class FormProcessor
      * @param int $senderId
      * @return bool $array array containing subarray as jsonified strings
      */
-    function sendJmessageSingle(int $recipientId, array $data, int $senderId = 0): bool
+    public function sendJmessageSingle(int $recipientId, array $data, int $senderId = 0): bool
     {
         if (empty($senderId)) {
             $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_MSG_JMESSAGEINSERTSENDERANDRECIPIENTSENDER')];
@@ -920,14 +925,14 @@ class FormProcessor
      * @param $data
      * @return bool $array array containing subarray as jsonified strings
      */
-    function sendJmessage($data): bool
+    public function sendJmessage(array $data): bool
     {
         $recipientId = $this->params->get('jmessagerecipient', 0);
         $senderId = $this->params->get('jmessagesender', 0);
         return $this->sendJmessageSingle($recipientId, $data, $senderId);
     }
 
-    function preparePretext($str, $data): string
+    public function preparePretext(string $str, array $data): string
     {
         $str .= "\n\n";
         if (!isset($data) || !is_array($data)) return $str;
@@ -947,7 +952,7 @@ class FormProcessor
      * @param string $str wouldbe-email address
      * @return  bool    true on success; false on failure
      */
-    public function checkEmail($str): bool
+    public function checkEmail(string $str): bool
     {
         $obj_mailer = new Mailer();
         return $obj_mailer->checkEmail($str);
@@ -958,7 +963,7 @@ class FormProcessor
      *
      * @return  bool    true on success; false on failure
      */
-    public function saveFiles()
+    public function saveFiles(): bool
     {
         /*No, you cannot make this work without the plugin.
         The plugin does the upload, not the module.
@@ -993,7 +998,7 @@ class FormProcessor
         return true;
     }
 
-    function getFilesUploadedData()
+    public function getFilesUploadedData(): array
     {
         $dataFilesUpload = [];
         foreach ($this->files as $k => $file) {
@@ -1012,7 +1017,7 @@ class FormProcessor
         return $dataFilesUpload;
     }
 
-    public function checkFiles()
+    public function checkFiles(): bool
     {
         /*No, you cannot make this work without the plugin.
         The plugin does the upload, not the module.
@@ -1038,12 +1043,13 @@ class FormProcessor
                 $obj_plgQlformuploaderFiler->clearException();
             }
         }
+        return true;
     }
 
     /**
      * @return bool
      */
-    public function checkPlgQlformuploaderExists()
+    public function checkPlgQlformuploaderExists(): bool
     {
         $db = $this->dbDriver;
         $query = $db->createQuery()
@@ -1079,7 +1085,7 @@ class FormProcessor
      * @param $form
      * @return mixed
      */
-    public function addPlaceholder($form)
+    public function addPlaceholder(Form $form): Form
     {
         foreach ($form->getFieldsets() as $fieldset) {
             $fields = $form->getFieldset($fieldset->name);
@@ -1095,7 +1101,7 @@ class FormProcessor
     /**
      * add css file (media/mod_qlform/css/qlform.css) and inline styles
      */
-    public function addStyles()
+    public function addStyles(): void
     {
         $wam = $this->app->getDocument()->getWebAssetManager();
         $wam->registerAndUseStyle('mod_qlform', 'mod_qlform/qlform.css');
@@ -1108,7 +1114,7 @@ class FormProcessor
     /**
      * add js file (media/mod_qlform/js/qlform.js) and inline scripts
      */
-    public function addScript()
+    public function addScript(): void
     {
         HTMLHelper::_('jquery.framework');
         $wam = $this->app->getDocument()->getWebAssetManager();
@@ -1133,7 +1139,7 @@ class FormProcessor
         }
     }
 
-    private function getScriptBefore($moduleId, $beforeScript)
+    private function getScriptBefore(int $moduleId, string $beforeScript): string
     {
         $eol = "\n";
         $script = '';
@@ -1157,7 +1163,7 @@ class FormProcessor
         return $script;
     }
 
-    private function getScriptAfter($moduleId, $afterScript)
+    private function getScriptAfter(int $moduleId, string $afterScript): string
     {
         $eol = "\n";
         $script = '';
@@ -1185,7 +1191,7 @@ class FormProcessor
      * @param $params
      * @return string
      */
-    private function getStyles($params)
+    private function getStyles(Registry $params): string
     {
         $strModuleId = 'mod_qlform_' . $this->module->id;
         $moduleIdSelector = '#' . $strModuleId;
@@ -1220,12 +1226,13 @@ class FormProcessor
      * @param $module
      * @param $form
      */
-    function initPreprocessing($data, $module, $form)
+    public function initPreprocessing(array $data, \stdClass $module, Form $form): bool
     {
         $this->processData = false;
         if ($this->checkIfCustomExists('QlformNamespace\Module\Qlform\Site\Helper\modQlformPreprocessData')) $this->processData = true;
         else return false;
         $this->obj_processor = new modQlformPreprocessData($data, $this->params, $module, $form, $this);
+        return true;
     }
 
     public function isRemoveCaptchaFromData(): bool
@@ -1246,12 +1253,12 @@ class FormProcessor
      * @param $for
      * @return mixed
      */
-    function processFor($data, $for)
+    public function processFor(mixed $data, string $for): mixed
     {
         return $this->obj_processor->$for($data);
     }
 
-    function prepareMessages(array $data)
+    public function prepareMessages(array $data): void
     {
         foreach ($this->arrMessages as $k => $messageData) {
             $message = (string)($messageData['str'] ?? '');
@@ -1259,7 +1266,7 @@ class FormProcessor
         }
     }
 
-    static function replacePlaceholders(string $text, array $data): string
+    public static function replacePlaceholders(string $text, array $data): string
     {
         foreach ($data as $placeholderRaw => $replacement) {
             if (!is_scalar($replacement) && null !== $replacement) {
@@ -1271,13 +1278,13 @@ class FormProcessor
         return $text;
     }
 
-    static public function getDatabaseDriver(): DatabaseInterface
+    public static function getDatabaseDriver(): DatabaseInterface
     {
         return Factory::getContainer()->get(DatabaseInterface::class);
     }
 
 
-    static public function unfoldByPretextSwitch(string $pretext, string $fieldvalue = '')
+    public static function unfoldByPretextSwitch(string $pretext, string $fieldvalue = ''): string
     {
         $tag = '~~' . $fieldvalue . '~~';
         if (empty($fieldvalue) || !str_contains($pretext, $tag)) {
@@ -1293,7 +1300,7 @@ class FormProcessor
     /**
      * @return null
      */
-    public function getDbInsertId()
+    public function getDbInsertId(): mixed
     {
         return $this->dbInsertId;
     }
@@ -1301,7 +1308,7 @@ class FormProcessor
     /**
      * @param null $dbInsertId
      */
-    public function setDbInsertId($dbInsertId): void
+    public function setDbInsertId(mixed $dbInsertId): void
     {
         $this->dbInsertId = $dbInsertId;
     }
@@ -1309,7 +1316,7 @@ class FormProcessor
     /**
      * @return null
      */
-    public function getDbExternalInsertId()
+    public function getDbExternalInsertId(): mixed
     {
         return $this->dbExternalInsertId;
     }
@@ -1317,7 +1324,7 @@ class FormProcessor
     /**
      * @param null $dbExternalInsertId
      */
-    public function setDbExternalInsertId($dbExternalInsertId): void
+    public function setDbExternalInsertId(mixed $dbExternalInsertId): void
     {
         $this->dbExternalInsertId = $dbExternalInsertId;
     }

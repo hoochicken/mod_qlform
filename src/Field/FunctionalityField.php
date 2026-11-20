@@ -24,7 +24,7 @@ class FunctionalityField extends FormField
 {
     protected $type = 'Functionality';
 
-    protected function getInput()
+    protected function getInput(): string
     {
         $arr_actions = [
             'fileemail_enabled' => false,

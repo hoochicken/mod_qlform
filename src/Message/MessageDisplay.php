@@ -25,31 +25,33 @@ class MessageDisplay
      * Method for raising messages via Joomla!
      * @param array $arrMessages messages to be displayed
      */
-    public function __construct($arrMessages, $type = 1)
+    /**
+     * @param array $arrMessages list of ['str' => message, 'warning' => 0|1]
+     * @param int|string|null $type 0 none, 1 in module, 2 as Joomla! message, 3 both
+     */
+    public function __construct(array $arrMessages, int|string|null $type = 1)
     {
-        if (0 == $type || !is_array($arrMessages) || 0 >= count($arrMessages)) return false;
-        if (1 == $type) $this->getMessage($arrMessages);
-        if (2 == $type) $this->raiseJMessages($arrMessages);
-        if (3 == $type) {
+        $type = (int)$type;
+        if (0 === count($arrMessages)) {
+            return;
+        }
+        if (1 === $type || 3 === $type) {
             $this->getMessage($arrMessages);
+        }
+        if (2 === $type || 3 === $type) {
             $this->raiseJMessages($arrMessages);
         }
-        return true;
     }
 
     /**
      * Method for raising error via enqueueMessage
      * @param array $arrMessages errors to be raised
      */
-    public function raiseJMessages($arrMessages)
+    public function raiseJMessages(array $arrMessages): void
     {
-        //print_r($arrMessages);die;
         $app = Factory::getApplication();
-        if (!is_array($arrMessages) && 0 < count($arrMessages)) {
-            return;
-        }
-        foreach ($arrMessages as $k => $v) {
-            if (empty(trim(strip_tags($v['str'])))) {
+        foreach ($arrMessages as $v) {
+            if ('' === trim(strip_tags((string)($v['str'] ?? '')))) {
                 continue;
             }
             $type = (isset($v['warning']) && 1 == $v['warning']) ? 'error' : 'message';
@@ -57,13 +59,13 @@ class MessageDisplay
         }
     }
 
-    public function getMessage($arrMessages)
+    public function getMessage(array $arrMessages): string
     {
         $message = '';
         array_walk($arrMessages, function (&$item) {
-            $item['html'] = $item['str'];
+            $item['html'] = (string)($item['str'] ?? '');
             // check, if html .. pretty hack, but ... well ... excuse me ...
-            if (false !== strpos($item['str'], '<')) return;
+            if (str_contains($item['html'], '<')) return;
             $item['html'] = '<p>' . $item['str'] . '</p>';
         });
         foreach ($arrMessages as $v) if (isset($v['html'])) $message .= $v['html'] . "\n";

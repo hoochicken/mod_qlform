@@ -43,7 +43,7 @@ class PhpfileinfoRule extends FormRule
      * @throws \Exception
      * @since   11.1
      */
-    public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null)
+    public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null): bool
     {
         try {
             if (!$this->checkPhpfileinfo()) {
@@ -59,7 +59,7 @@ class PhpfileinfoRule extends FormRule
         return true;
     }
 
-    private function checkPhpfileinfo()
+    private function checkPhpfileinfo(): bool
     {
         if (extension_loaded('fileinfo')) {
             return true;
@@ -67,7 +67,7 @@ class PhpfileinfoRule extends FormRule
         return false;
     }
 
-    private function checkPluginQlform()
+    private function checkPluginQlform(): bool
     {
         return true;
     }

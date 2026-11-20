@@ -24,7 +24,7 @@ class FileuploadField extends FormField
 {
     protected $type = 'Fileupload';
 
-    protected function getInput()
+    protected function getInput(): string
     {
         $app = Factory::getApplication();
         $tmpInfo = Text::sprintf('MOD_QLFORM_MSG_YOURTMPFOLDERIS', $app->get('tmp_path'), JPATH_BASE);

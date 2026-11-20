@@ -33,7 +33,7 @@ class Dispatcher extends AbstractModuleDispatcher implements HelperFactoryAwareI
      *
      * @return  array
      */
-    protected function getLayoutData()
+    protected function getLayoutData(): array
     {
         $data = parent::getLayoutData();
 

@@ -43,7 +43,7 @@ class XmlRule extends FormRule
      * @throws \Exception
      * @since   11.1
      */
-    public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null)
+    public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null): bool
     {
         try {
             $strXml = $this->strToXml($value);
@@ -75,7 +75,7 @@ class XmlRule extends FormRule
      * @param $str
      * @return array|string|string[]|null
      */
-    function strToXml($str)
+    private function strToXml(string $str): string
     {
         $str = preg_replace("/\[/", '<', $str);
         $str = preg_replace("/\]/", '>', $str);
@@ -88,7 +88,7 @@ class XmlRule extends FormRule
      * @param $str
      * @return array|string|string[]|null
      */
-    function xmlToStr($str)
+    private function xmlToStr(string $str): string
     {
         $str = preg_replace("/\</", '[', $str);
         $str = preg_replace("/\>/", ']', $str);

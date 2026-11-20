@@ -43,7 +43,7 @@ class IntegerRule extends FormRule
      * @throws \Exception
      * @since   11.1
      */
-    public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null)
+    public function test(\SimpleXMLElement $element, $value, $group = null, ?Registry $input = null, ?Form $form = null): bool
     {
         try {
             if (!is_numeric($value)) {

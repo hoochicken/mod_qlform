@@ -8,6 +8,8 @@
 
 namespace QlformNamespace\Module\Qlform\Site\Message;
 
+use QlformNamespace\Module\Qlform\Site\Database\FormDatabaseInterface;
+
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
@@ -15,14 +17,14 @@ namespace QlformNamespace\Module\Qlform\Site\Message;
 class JmessageSender
 {
 
-    public $db = null;
+    private FormDatabaseInterface $db;
 
     /**
      * method for mailing using JoomlaMailer
      *
      * @param $db
      */
-    public function __construct($db)
+    public function __construct(FormDatabaseInterface $db)
     {
         $this->db = $db;
     }
@@ -34,7 +36,7 @@ class JmessageSender
      *
      * @return  bool  True on success, false on failure
      */
-    public function save($data)
+    public function save(array $data): bool
     {
         $this->db->save('#__messages', $data);
         return true;
@@ -64,7 +66,7 @@ class JmessageSender
      * @param $message
      * @return array
      */
-    public function getData($recipient, $sender, $subject, $message)
+    public function getData(int $recipient, int $sender, string $subject, string $message): array
     {
         $data = [];
         $data['user_id_from'] = $sender;
@@ -83,7 +85,7 @@ class JmessageSender
      * @param string $str would-email address
      * @return  bool    true on success; false on failure
      */
-    public function getDataAsString($data, $strtype = 'html', $separator = '#')
+    public function getDataAsString(array $data, string $strtype = 'html', string $separator = '#'): string
     {
         switch ($strtype) {
             case 'bare':
@@ -111,7 +113,7 @@ class JmessageSender
         return $str;
     }
 
-    public function getSubject($subject, $data, $subject2)
+    public function getSubject(string $subject, array $data, string $subject2): string
     {
         $arr = explode(',', $subject2);
         if (!is_array($arr) || 0 == count($arr)) return $subject;
@@ -133,7 +135,7 @@ class JmessageSender
      * @param array $array multidimensional array
      * @return string $array array containing subarray as jsonified strings
      */
-    function getHtml($array)
+    private function getHtml(array $array): string
     {
         $arr = [];
         $separator = '<br />';
@@ -151,7 +153,7 @@ class JmessageSender
      * @param $separator
      * @return string $array array containing subarray as jsonified strings
      */
-    function getImplode($array, $separator)
+    private function getImplode(array $array, string $separator): string
     {
         $arr = [];
         foreach ($array as $k => $v) {
@@ -167,7 +169,7 @@ class JmessageSender
      * @param array $array multidimensional array
      * @return array $array array containing subarray as jsonified strings
      */
-    function getSerialize($array)
+    private function getSerialize(array $array): string
     {
         foreach ($array as $k => $v) {
             unset($array[$k]['name']);
@@ -181,7 +183,7 @@ class JmessageSender
      * @param array $array multidimensional array
      * @return array $array array containing subarray as jsonified strings
      */
-    function subarrayToJson($array)
+    private function subarrayToJson(array $array): array
     {
         if (is_array($array)) {
             foreach ($array as $k => $v) {
@@ -197,7 +199,7 @@ class JmessageSender
      *
      * @param mixed $variable at your service
      */
-    function dump($data, $type = 'var_dump')
+    private function dump(array $data, string $type = 'var_dump'): string
     {
         foreach ($data as $k => $v) {
             unset($data[$k]['name']);

@@ -272,7 +272,7 @@ class QlformHelper implements DatabaseAwareInterface
      * Everything that happens after a successful validation:
      * file upload, e-mail, database, jmessage, custom actions, send copy, redirect
      */
-    private function handleValidatedData(FormProcessor $objHelper, Registry $params, \stdClass $module, $objForm, CMSApplicationInterface $app, array &$data, array $dataToValidate, bool $ajax, bool $boolCheckDatabase, bool $boolCheckDatabaseExternal): void
+    private function handleValidatedData(FormProcessor $objHelper, Registry $params, \stdClass $module, Form $objForm, CMSApplicationInterface $app, array &$data, array $dataToValidate, bool $ajax, bool $boolCheckDatabase, bool $boolCheckDatabaseExternal): void
     {
         $input = $app->getInput();
 

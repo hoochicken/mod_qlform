@@ -23,7 +23,7 @@ class AdminStyleField extends FormField
 {
     protected $type = 'AdminStyle';
 
-    protected function getInput()
+    protected function getInput(): string
     {
         return '<input type="hidden" id="' . $this->id . '" name="' . $this->name . '" value="' . htmlspecialchars((string)$this->value, ENT_COMPAT, 'UTF-8') . '"/>';
     }
