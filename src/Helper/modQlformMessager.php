@@ -12,7 +12,9 @@ namespace QlformNamespace\Module\Qlform\Site\Helper;
 
 use Joomla\CMS\Factory;
 
-defined('_JEXEC') or die;
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
 class modQlformMessager
 {

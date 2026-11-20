@@ -7,21 +7,34 @@
  */
 namespace QlformNamespace\Module\Qlform\Site\Helper;
 
-use Exception;
-use JConfig;
+use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\Captcha\Captcha;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Table\Table;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
 use plgQlformuploaderFiler;
 
-jimport('joomla.form.form');
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
-class QlformHelper
+/**
+ * Does the actual work: form building, validation, mail, database etc.
+ * (formerly named QlformHelper; the name QlformHelper is now used for the
+ * Joomla HelperFactory helper)
+ */
+class QlformProcessor
 {
+    /**
+     * user customizable classes, living in php/classes/
+     * (rename *.php-rename-me-when-using-me to *.php to activate)
+     */
+    public const CUSTOM_CLASSES = ['modQlformSomethingElse', 'modQlformSomethingCompletelyDifferent', 'modQlformValidation', 'modQlformPreprocessData'];
+
 
     public array $arrMessages = [];
     public ?array $files = [];
@@ -37,46 +50,124 @@ class QlformHelper
     public modQlformDatabase $objDatabase;
     public modQlformDatabaseExternal $objDatabaseexternal;
     public $obj_processor;
-    public string $captchaToBeUsed;
+    public ?string $captchaToBeUsed = null;
     public modelModqlform $obj_form;
     public string $linebreak = "\n";
-    private $db = null;
-    private ?JConfig $config = null;
+    private modQlformDatabase $db;
+    private DatabaseInterface $dbDriver;
+    private CMSApplicationInterface $app;
     private $dbInsertId = null;
     private $dbExternalInsertId = null;
 
     /**
      * constructor
      * @param Registry $params
-     * @param $module
+     * @param \stdClass $module
+     * @param DatabaseInterface|null $dbDriver
      */
-    function __construct(Registry $params, $module)
+    public function __construct(Registry $params, \stdClass $module, ?DatabaseInterface $dbDriver = null)
     {
         $this->params = $params;
         $this->module = $module;
         $this->arrMessages = [];
-        $this->db = new modQlformDatabase(self::getDatabaseDriver());
-        $this->config = new JConfig();
+        $this->app = Factory::getApplication();
+        $this->dbDriver = $dbDriver ?? self::getDatabaseDriver();
+        $this->db = new modQlformDatabase($this->dbDriver);
     }
-
-    static public function getModuleParameters(int $moduleId)
-    {
-        $db = self::getDatabaseDriver();
-        $query = $db->getQuery(true);
-        $query->select('*')
-            ->from('#__modules')
-            ->where('id = ' . (int)$moduleId);
-        return $db->setQuery($query)->loadObject();
-    }
-
 
     /**
+     * load the user customized classes from php/classes/ (if renamed to *.php)
      * @return void
-     * @throws Exception
      */
-    public static function recieveQlformAjaxInternal()
+    public static function loadCustomClasses(): void
     {
-        include_once(__DIR__ . '/../mod_qlform.php');
+        $folder = JPATH_SITE . '/modules/mod_qlform/php/classes/';
+        foreach (self::CUSTOM_CLASSES as $class) {
+            if (class_exists(__NAMESPACE__ . '\\' . $class, false)) {
+                continue;
+            }
+            $file = $folder . $class . '.php';
+            if (is_file($file)) {
+                require_once $file;
+            }
+        }
+    }
+
+    /**
+     * send a test mail to the first recipient to check smtp settings
+     * @return void
+     */
+    public function checkSmtp(): void
+    {
+        $recipientAll = $this->getEmailAdressesFromMapping($this->cleanArrayByString((string)$this->params->get('emailrecipient', '')));
+        $to = trim(explode(';', $recipientAll[0] ?? '')[0]);
+        $mailSent = false;
+        if ('' !== $to) {
+            $mailParams = ['emailsender' => $this->app->get('mailfrom'), 'emailreplyto' => $this->app->get('mailfrom')];
+            $objMailer = new modQlformMailer();
+            $mailSent = $objMailer->mail($to, Text::_('MOD_QLFORM_MSG_SMTP_TESTMAIL_SUBJECT'), [], $mailParams, Text::_('MOD_QLFORM_MSG_SMTP_TESTMAIL_MESSAGE'));
+        }
+        if (!$mailSent) {
+            $this->setMessage(Text::_('MOD_QLFORM_MSG_SMTP_CONNECTION_NOT_WORKING'));
+            $this->setMessage(Text::_('MOD_QLFORM_MSG_SMTP_ADJUST_CONFIG'));
+        }
+    }
+
+    /**
+     * send form data via e-mail to all recipients (incl. recipient switch by field value)
+     *
+     * @param array $dataJsonified data to be mailed
+     * @param array $dataToValidate raw form data (for the recipient switch)
+     * @param Form $form
+     * @param array $data complete data, gets 'filesSendViaEmail' added
+     * @return void
+     */
+    public function sendEmails(array $dataJsonified, array $dataToValidate, $form, array &$data): void
+    {
+        $emailMapping = $this->cleanArrayByString((string)$this->params->get('emailrecipient', ''));
+        $recipientAll = $this->getEmailAdressesFromMapping($emailMapping);
+        $recipientsDefault = array_filter(array_map('trim', explode(';', trim($recipientAll[0] ?? ''))));
+        if ($this->params->get('emailswitch') && 0 < count($emailMapping)) {
+            $mapping = $this->getEmailMapping($emailMapping);
+            $switchValue = $dataToValidate[$this->params->get('emailfieldname', '')] ?? '';
+            $recipientAll = (is_scalar($switchValue) && isset($mapping[$switchValue])) ? $mapping[$switchValue] : $recipientsDefault;
+        }
+
+        $mailSent = [];
+        try {
+            foreach ($recipientAll as $k => $emailAdress) {
+                $emailAdress = trim($emailAdress);
+                if ('' === $emailAdress) {
+                    unset($recipientAll[$k]);
+                    continue;
+                }
+                $mailSent[$k] = $this->mail($emailAdress, Text::_($this->params->get('emailsubject')), $dataJsonified, $form, '', (bool)$this->params->get('emaillabels', true));
+            }
+        } catch (\Exception $e) {
+            $this->setMessage($e->getMessage());
+        }
+        $mailSent = array_filter($mailSent);
+        $successful = count($mailSent);
+        $failed = count($recipientAll) - $successful;
+        if (0 === $failed) {
+            if ($this->params->get('emailsentdisplay', false)) {
+                $this->arrMessages[] = ['str' => Text::sprintf('MOD_QLFORM_MAIL_SENT', $successful)];
+            }
+        } else {
+            $this->arrMessages[] = ['warning' => 1, 'str' => Text::sprintf('MOD_QLFORM_MAIL_SENT_ERROR_COUNT', $successful, $failed)];
+        }
+
+        if (isset($this->files) && $this->params->get('fileemail_enabled', false)) {
+            $dataFileUpload = [];
+            foreach ($this->files as $v) {
+                $dataFileUpload[$v['name']] = [
+                    'savedTo' => $v['current'] ?? '',
+                    'error' => $v['error'] ?? '',
+                ];
+            }
+            $data['filesSendViaEmail'] = $dataFileUpload;
+            $this->files = null;
+        }
     }
 
 
@@ -154,13 +245,13 @@ class QlformHelper
      */
     public function getServerData($ipSecure)
     {
-        if (1 != $ipSecure) return $_SERVER;
-        $this->arrServer = $_SERVER;
-        $arrIp = preg_split('/\./', $_SERVER['REMOTE_ADDR']);
-        unset($arrIp[count($arrIp) - 1]);
-        unset($arrIp[count($arrIp) - 1]);
-        $this->arrServer['REMOTE_ADDR'] = (implode('.', $arrIp) . '.x.x');
-        return $this->arrServer;
+        $server = $this->app->getInput()->server->getArray();
+        if (1 != $ipSecure) return $server;
+        $arrIp = explode('.', (string)($server['REMOTE_ADDR'] ?? ''));
+        array_pop($arrIp);
+        array_pop($arrIp);
+        $server['REMOTE_ADDR'] = (implode('.', $arrIp) . '.x.x');
+        return $server;
     }
 
     /**
@@ -224,22 +315,24 @@ class QlformHelper
 
     private function getArticleData($field)
     {
-        $app = Factory::getApplication();
-        $option = $app->input->getString('option', '');
-        $view = $app->input->getString('view', '');
-        $articleId = (string)$app->input->getInt('id', 0);
-        if ($option !== 'com_content' || $view !== 'article') {
+        $input = $this->app->getInput();
+        $option = $input->getString('option', '');
+        $view = $input->getString('view', '');
+        $articleId = $input->getInt('id', 0);
+        if ($option !== 'com_content' || $view !== 'article' || 0 >= $articleId) {
             return null;
         }
-        $articleTable = Table::getInstance('content');
-        $articleTable->load($articleId);
-        return $articleTable->get($field);
+        $articleTable = $this->app->bootComponent('com_content')->getMVCFactory()->createTable('Article', 'Administrator');
+        if (!$articleTable->load($articleId)) {
+            return null;
+        }
+        return $articleTable->$field ?? null;
     }
 
     private function getUserData($field)
     {
-        $user = Factory::getApplication()->getIdentity();
-        return $user->get($field, false);
+        $user = $this->app->getIdentity();
+        return $user->$field ?? false;
     }
 
     /**
@@ -269,34 +362,35 @@ class QlformHelper
         $this->obj_form->setFormControl($this->formControl);
         $this->obj_form->str_xml = $str_xml;
         $form = $this->obj_form->getForm();
-        if (is_object($form)) return $this->form = $form;
-        else $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_NO_FORM_GIVEN')];
+        if ($form instanceof Form) return $this->form = $form;
+        $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_NO_FORM_GIVEN')];
         return false;
     }
 
 
-    public function addRulePaths($form, array $paths)
+    /**
+     * additional (legacy, path based) rule paths, e.g. /templates/mytemplate/php/rules
+     * @param array $paths
+     * @return void
+     */
+    public function addRulePaths(array $paths): void
     {
-        /* @var $form Form */
-        if (0 === count($paths)) return $form;
         foreach ($paths as $path) {
-            $path = JPATH_ROOT . $path;
-            $form::addRulePath($path);
+            Form::addRulePath(JPATH_ROOT . $path);
         }
-        return $form;
     }
 
-
-    public function addFieldPaths($form, array $paths)
+    /**
+     * additional (legacy, path based) field paths, e.g. /templates/mytemplate/php/fields
+     * @param array $paths
+     * @return void
+     */
+    public function addFieldPaths(array $paths): void
     {
-        /* @var $form Form */
         $paths[] = '/templates/qltemplate/php/fields';
-        if (0 === count($paths)) return $form;
         foreach ($paths as $path) {
-            $path = JPATH_ROOT . $path;
-            $form::addFieldPath($path);
+            Form::addFieldPath(JPATH_ROOT . $path);
         }
-        return $form;
     }
 
 
@@ -321,13 +415,14 @@ class QlformHelper
     {
         /*no validation due to params*/
         if (0 == $this->params->get('validate', 1)) return true;
+        $validated = true;
         if (1 == $this->params->get('validate', 1) || 3 == $this->params->get('validate', 1)) $validated = $this->obj_form->check($data);
         if (2 == $this->params->get('validate', 1) || 3 == $this->params->get('validate', 1)) {
             if (!$this->checkIfCustomExists('QlformNamespace\Module\Qlform\Site\Helper\modQlformValidation')) return false;
             $obj_validator = new modQlformValidation($data, $this->params, $this->module, $this->form);
             $validatedCustom = $obj_validator->validate();
         }
-        if ((isset($validated) && false == $validated) || (isset($validatedCustom) && false == $validatedCustom)) {
+        if (false == $validated || (isset($validatedCustom) && false == $validatedCustom)) {
             $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_VALIDATION_FAILED')];
             foreach ($this->form->getErrors() as $k => $v) $this->arrMessages[] = ['warning' => 1, 'str' => $v->getMessage()];
             $validated = false;
@@ -381,16 +476,15 @@ class QlformHelper
     /**
      * Method for checking database
      *
-     * @param $db
-     * @param array $paramsDatabaseExternal
-     * @return  mixed    array with table cols on success, false on failure
+     * @param array $paramsDatabaseExternal empty for Joomla! database, else connection params of external database
+     * @return  bool
      */
-    public function connectToDatabase($db, array $paramsDatabaseExternal = [])
+    public function connectToDatabase(array $paramsDatabaseExternal = []): bool
     {
-        if (0 == count($paramsDatabaseExternal)) {
-            $this->objDatabase = new modQlformDatabase($db);
+        if (0 === count($paramsDatabaseExternal)) {
+            $this->objDatabase = new modQlformDatabase($this->dbDriver);
         } else {
-            $this->objDatabaseexternal = new modQlformDatabaseExternal($db, $paramsDatabaseExternal);
+            $this->objDatabaseexternal = new modQlformDatabaseExternal($this->dbDriver, $paramsDatabaseExternal);
         }
         return true;
     }
@@ -406,13 +500,14 @@ class QlformHelper
     public function saveToDatabase($table, $data, $paramsDatabaseExternal = [], ?string $uniqueIdColumn = null)
     {
         $data = array_intersect_key($data, $this->arrTableFields);
+        $uniqueIdColumn = trim((string)$uniqueIdColumn) ?: null;
         if (0 == count($paramsDatabaseExternal)) {
             $this->objDatabase->save($table, $data, $uniqueIdColumn);
-            $this->setDbInsertId($data->{$uniqueIdColumn} ?? null);
+            $this->setDbInsertId(null !== $uniqueIdColumn ? ($data->{$uniqueIdColumn} ?? null) : null);
             return true;
         }
-        $this->objDatabaseexternal->save($table, $data);
-        $this->setDbExternalInsertId($data->{$uniqueIdColumn} ?? null);
+        $this->objDatabaseexternal->save($table, $data, $uniqueIdColumn);
+        $this->setDbExternalInsertId(null !== $uniqueIdColumn ? ($data->{$uniqueIdColumn} ?? null) : null);
         return true;
     }
 
@@ -497,6 +592,8 @@ class QlformHelper
      */
     public function getFields($xml)
     {
+        $arr = [];
+        if (!is_object($xml)) return $arr;
         if (is_object($xml->fieldset)) foreach ($xml->fieldset as $k => $v) {
             if (is_object($v->field)) foreach ($v->field as $k2 => $v2) {
                 if (isset($v2['type']) && 'spacer' != $v2['type']) $arr[] = (string)$v2['name'];
@@ -599,8 +696,8 @@ class QlformHelper
     {
         $arrMailParams = [];
 
-        $arrMailParams['emailrecipient'] = $this->params->get('emailrecipient', $this->config->mailfrom);
-        $arrMailParams['emailsubject'] = $this->params->get('emailsubject', $this->config->sitename);
+        $arrMailParams['emailrecipient'] = $this->params->get('emailrecipient', $this->app->get('mailfrom'));
+        $arrMailParams['emailsubject'] = $this->params->get('emailsubject', $this->app->get('sitename'));
 
         /*generate subject from field values*/
         $subjectGenerated = $this->params->get('emailsubject2', '');
@@ -619,19 +716,19 @@ class QlformHelper
         /*set e-mail sender*/
         $emailSender = $this->params->get('emailsender', '');
         if ('' !== trim($emailSender) && isset($data[trim($emailSender)]) && $this->checkEmail($data[$emailSender])) $emailSender = $data[$emailSender];
-        else $emailSender = $this->config->mailfrom;
+        else $emailSender = $this->app->get('mailfrom');
         $arrMailParams['emailsender'] = $emailSender;
 
         /*set replyTo*/
         if (!$copy) {
             $emailReplyTo = $this->params->get('emailreplyto', '');
             if ('' != trim($emailReplyTo) && isset($data[$emailReplyTo]) && $this->checkEmail($data[$emailReplyTo])) $emailReplyTo = $data[$emailReplyTo];
-            else $emailReplyTo = $this->config->mailfrom;
+            else $emailReplyTo = $this->app->get('mailfrom');
             $arrMailParams['emailreplyto'] = $emailReplyTo;
         } else {
             $emailReplyTo = $this->params->get('sendcopyemailreplyto', '');
             if (!$this->checkEmail($emailReplyTo)) {
-                $emailReplyTo = $this->config->mailfrom;
+                $emailReplyTo = $this->app->get('mailfrom');
             }
             $arrMailParams['emailreplyto'] = $emailReplyTo;
         }
@@ -640,17 +737,22 @@ class QlformHelper
 
     public function getCaptcha()
     {
-        $plgn = $this->params->get('captcha', Factory::getApplication()->get('captcha', '0'));
-        $objCaptcha = Captcha::getInstance($plgn, ['namespace' => 'mod_qlform']);
-        $objCaptcha = clone $objCaptcha;
-        if (!$objCaptcha instanceof Captcha) $this->arrMessages[] = Text::_('MOD_QLFORM_MSG_CAPTCHANOTFOUND');
-        return $objCaptcha;
+        $plgn = $this->captchaToBeUsed ?? $this->params->get('captcha', $this->app->get('captcha', '0'));
+        try {
+            $objCaptcha = Captcha::getInstance((string)$plgn, ['namespace' => 'mod_qlform']);
+        } catch (\Exception $e) {
+            $objCaptcha = null;
+        }
+        if (!$objCaptcha instanceof Captcha) {
+            $this->arrMessages[] = ['warning' => 1, 'str' => Text::sprintf('MOD_QLFORM_MSG_CAPTCHANOTFOUND', (string)$plgn)];
+            return null;
+        }
+        return clone $objCaptcha;
     }
 
     public function captchaDefault()
     {
-        $config = Factory::getApplication()->getConfig();
-        $objCaptchaToBeUsed = $objCaptchaConfig = $config->get('captcha');
+        $objCaptchaToBeUsed = $objCaptchaConfig = (string)$this->app->get('captcha', '');
         $showCaptcha = 0;
         if ('' != $objCaptchaConfig && '' == $this->params->get('captcha', '0')) {
             $showCaptcha = 1;
@@ -662,7 +764,7 @@ class QlformHelper
             $showCaptcha = 1;
             $objCaptchaToBeUsed = $this->params->get('captcha', '0');
         }
-        $this->captchaToBeUsed = $objCaptchaToBeUsed;
+        $this->captchaToBeUsed = (string)$objCaptchaToBeUsed;
         return $showCaptcha;
     }
 
@@ -957,9 +1059,14 @@ class QlformHelper
      */
     public function checkPlgQlformuploaderExists()
     {
-        $db = Factory::getContainer()->get('DatabaseDriver');
-        $db->setQuery('SELECT * FROM `#__extensions` WHERE `element`=\'qlformuploader\'');
-        $qlformuploader = $db->loadObject();
+        $db = $this->dbDriver;
+        $query = $db->createQuery()
+            ->select($db->quoteName(['extension_id', 'enabled']))
+            ->from($db->quoteName('#__extensions'))
+            ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
+            ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
+            ->where($db->quoteName('element') . ' = ' . $db->quote('qlformuploader'));
+        $qlformuploader = $db->setQuery($query)->loadObject();
         if (!isset($qlformuploader->extension_id)) {
             $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_FILEUPLOAD_NOEXTENSIONFOUND')];
             return false;
@@ -969,6 +1076,17 @@ class QlformHelper
             return false;
         }
         return true;
+    }
+
+    /**
+     * load the filer class of plugin qlformuploader (the plugin does the upload, not the module)
+     * @return void
+     */
+    public function loadPlgQlformuploaderFiler(): void
+    {
+        if (!class_exists('plgQlformuploaderFiler', false)) {
+            require_once JPATH_PLUGINS . '/system/qlformuploader/php/classes/plgQlformuploaderFiler.php';
+        }
     }
 
     /**
@@ -989,11 +1107,11 @@ class QlformHelper
     }
 
     /**
-     *
+     * add css file (media/mod_qlform/css/qlform.css) and inline styles
      */
     public function addStyles()
     {
-        $wam = Factory::getApplication()->getDocument()->getWebAssetManager();
+        $wam = $this->app->getDocument()->getWebAssetManager();
         $wam->registerAndUseStyle('mod_qlform', 'mod_qlform/qlform.css');
         if ($this->params->get('stylesActive', '0')) {
             $wam->addInlineStyle($this->getStyles($this->params), ['name' => 'mod_qlform-' . $this->module->id]);
@@ -1002,14 +1120,16 @@ class QlformHelper
     }
 
     /**
-     *
+     * add js file (media/mod_qlform/js/qlform.js) and inline scripts
      */
     public function addScript()
     {
         HTMLHelper::_('jquery.framework');
-        $wam = Factory::getApplication()->getDocument()->getWebAssetManager();
+        $wam = $this->app->getDocument()->getWebAssetManager();
         if (1 === (int)$this->params->get('ajax', '0')) {
-            $wam->registerAndUseScript('mod_qlform', 'mod_qlform/qlform.js');
+            $this->app->getDocument()->addScriptOptions('mod_qlform', ['ajaxUrl' => Uri::base() . 'index.php?option=com_ajax&module=qlform&method=recieveQlform&format=json']);
+            $wam->useScript('core');
+            $wam->registerAndUseScript('mod_qlform', 'mod_qlform/qlform.js', [], ['defer' => true], ['jquery', 'core']);
         }
         if ((1 === (int)$this->params->get('formBehaviourBeforeSendUse', 0) || 1 === (int)$this->params->get('formBehaviourAfterSendUse', 0))
             && !defined('QLFORM_JAVASCRIPT_ALREADY_LOADED')) {
@@ -1073,43 +1193,6 @@ class QlformHelper
 
         $script .= $eol;
         return $script;
-    }
-
-    /**
-     *
-     */
-    public function addStylesJoomla3()
-    {
-        Factory::getDocument()->addStyleSheet('mod_qlform/qlform.css');
-        if ($this->params->get('stylesActive', '0')) {
-            Factory::getDocument()->addStyleDeclaration($this->getStyles($this->params));
-        }
-    }
-
-    /**
-     *
-     */
-    public function addScriptJoomla3()
-    {
-        HTMLHelper::_('jquery.framework');
-        if (1 === (int)$this->params->get('ajax', '0')) {
-            echo '<script src="/media/mod_qlform/js/qlform.js" type="text/javascript"></script>';
-        }
-        if ((1 === (int)$this->params->get('formBehaviourBeforeSendUse', 0) || 1 === (int)$this->params->get('formBehaviourAfterSendUse', 0))
-            && !defined('QLFORM_JAVASCRIPT_ALREADY_LOADED')) {
-
-            // initiate empty window array for moduleIds
-            define('QLFORM_JAVASCRIPT_ALREADY_LOADED', true);
-            Factory::getDocument()->addScriptDeclaration('window.qlformScriptsModuleIds = [];');
-        }
-    }
-
-    /**
-     *
-     */
-    public function isJoomla4($version)
-    {
-        return 4 <= $version;
     }
 
     /**
@@ -1185,7 +1268,7 @@ class QlformHelper
     function prepareMessages(array $data)
     {
         foreach ($this->arrMessages as $k => $messageData) {
-            $message = $messageData['str'] ?? '';
+            $message = (string)($messageData['str'] ?? '');
             $this->arrMessages[$k]['str'] = static::replacePlaceholders($message, $data);
         }
     }
@@ -1193,21 +1276,20 @@ class QlformHelper
     static function replacePlaceholders(string $text, array $data): string
     {
         foreach ($data as $placeholderRaw => $replacement) {
+            if (!is_scalar($replacement) && null !== $replacement) {
+                $replacement = json_encode($replacement);
+            }
             $placeholder = sprintf('{{%s}}', $placeholderRaw);
-            $text = str_replace($placeholder, $replacement, $text);
+            $text = str_replace($placeholder, (string)$replacement, $text);
         }
         return $text;
     }
 
-    static public function getDatabaseDriver()
+    static public function getDatabaseDriver(): DatabaseInterface
     {
-        return Factory::getContainer()->get('DatabaseDriver');
+        return Factory::getContainer()->get(DatabaseInterface::class);
     }
 
-    static public function getInputByVersion()
-    {
-        return Factory::getApplication()->input;
-    }
 
     static public function unfoldByPretextSwitch(string $pretext, string $fieldvalue = '')
     {

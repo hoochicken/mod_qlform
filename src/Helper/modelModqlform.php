@@ -8,14 +8,19 @@
 
 namespace QlformNamespace\Module\Qlform\Site\Helper;
 
+use Joomla\CMS\Form\Form;
 use Joomla\CMS\MVC\Model\FormModel;
 
-defined('_JEXEC') or die;
-jimport('joomla.application.component.modelform');
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
 class modelModqlform extends FormModel
 {
-    public string $str_xml;
+    public string $str_xml = '';
+    public ?string $form_name = null;
+    public string $formControl = 'jform';
+    public $form = null;
 
     /**
      * Method for getting the form from the model.
@@ -30,10 +35,9 @@ class modelModqlform extends FormModel
     public function getForm($data = [], $loadData = true)
     {
         // Get the form.
-        if (!isset($this->form_name)) $this->form_name = 'form' . md5(rand(0, 1000));
+        if (empty($this->form_name)) $this->form_name = 'form' . md5((string)rand(0, 1000));
         $form = $this->loadForm($this->form_name, $this->str_xml, ['control' => $this->formControl, 'load_data' => false]);
-        //echo '<pre>';print_r($form);die;
-        if (empty($form)) return false;
+        if (!$form instanceof Form) return false;
         return $this->form = $form;
     }
 
@@ -47,8 +51,8 @@ class modelModqlform extends FormModel
     function check($data)
     {
         $form = $this->getForm();
-        if (1 == $form->validate($data) && 0 === count($form->getErrors())) return true;
-        return false;
+        if (!$form instanceof Form) return false;
+        return true === $form->validate($data) && 0 === count($form->getErrors());
     }
 
     public function setFormControl($str)
