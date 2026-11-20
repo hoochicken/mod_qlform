@@ -18,7 +18,8 @@ jQuery(document).ready(
               console.log(objForm);
               console.log(strData);
           }
-          let strUrl = 'index.php?option=com_ajax&module=qlform&method=recieveQlform&format=json';
+          let qlformOptions = (window.Joomla && 'function' === typeof Joomla.getOptions) ? Joomla.getOptions('mod_qlform', {}) : {};
+          let strUrl = qlformOptions.ajaxUrl || 'index.php?option=com_ajax&module=qlform&method=recieveQlform&format=json';
           let objParams = {
               url: strUrl,
               type: 'post',
@@ -30,15 +31,15 @@ jQuery(document).ready(
               success: function (objResult) {
                   objMessage.html(objResult.message);
                   objMessage.removeClass('hidden');
-                  let moduleId = objResult.data.moduleId;
+                  let moduleId = objResult.data ? objResult.data.moduleId : null;
                   let function_name = 'qlformAfterSend_' + moduleId;
-                  debugger;
-                  window[function_name](moduleId);
+                  if ('function' === typeof window[function_name]) {
+                      window[function_name](moduleId);
+                  }
               },
               error: function (objResult) {
-                  console.log('fail');
-                  console.log(objResult);
-                  objMessage.html(objResult.message);
+                  let message = (objResult.responseJSON && objResult.responseJSON.message) ? objResult.responseJSON.message : objResult.statusText;
+                  objMessage.html(message);
                   objMessage.removeClass('hidden');
                   objForm.removeClass('hidden');
               }
