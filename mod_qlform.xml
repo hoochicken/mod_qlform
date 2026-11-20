@@ -5,30 +5,27 @@
         method="upgrade">
     <name>qlform</name>
     <author>Mareike Riegel</author>
-    <creationDate>2026-05-15</creationDate>
+    <creationDate>2026-11-20</creationDate>
     <copyright>Copyright (C) 2026 ql.de</copyright>
     <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
     <authorEmail>mareike.riegel@ql.de</authorEmail>
     <authorUrl>https://ql.de</authorUrl>
-    <version>15.0.2</version>
+    <version>16.0.0</version>
     <description>qlform generates a form; form fields are defined via J!-form generation. You'll love it!</description>
-    <namespace>QlformNamespace\Module\Qlform\Site\Helper</namespace>
+    <namespace path="src">QlformNamespace\Module\Qlform</namespace>
     <updateservers>
         <server type="extension" priority="1" name="qlform - Updates">https://raw.githubusercontent.com/hoochicken/mod_qlform/main/_jupdate/mod_qlform.xml</server>
     </updateservers>
     <files>
-        <filename module="mod_qlform">mod_qlform.php</filename>
-        <filename>mod_qlform_require.php</filename>
+        <folder module="mod_qlform">services</folder>
         <filename>index.html</filename>
         <filename>license.txt</filename>
         <filename>README.md</filename>
         <filename>mod_qlform.xml</filename>
         <folder>_jupdate</folder>
-        <folder>css</folder>
-        <folder>helper</folder>
-        <folder>js</folder>
         <folder>language</folder>
         <folder>php</folder>
+        <folder>src</folder>
         <folder>tmpl</folder>
     </files>
     <media folder="media" destination="mod_qlform">
@@ -44,8 +41,8 @@
 
     <config>
         <fields name="params"
-                addfieldpath="/modules/mod_qlform/php/fields"
-                addrulepath="/modules/mod_qlform/php/rules"
+                addfieldprefix="QlformNamespace\Module\Qlform\Site\Field"
+                addruleprefix="QlformNamespace\Module\Qlform\Site\Rule"
                 >
             <fieldset name="basic">
 
