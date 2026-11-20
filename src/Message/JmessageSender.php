@@ -6,13 +6,13 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace QlformNamespace\Module\Qlform\Site\Helper;
+namespace QlformNamespace\Module\Qlform\Site\Message;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-class modQlformJmessages
+class JmessageSender
 {
 
     public $db = null;

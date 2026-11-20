@@ -17,6 +17,12 @@ use Joomla\CMS\Uri\Uri;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
 use plgQlformuploaderFiler;
+use QlformNamespace\Module\Qlform\Site\Database\ExternalFormDatabase;
+use QlformNamespace\Module\Qlform\Site\Database\FormDatabase;
+use QlformNamespace\Module\Qlform\Site\Mail\Mailer;
+use QlformNamespace\Module\Qlform\Site\Message\JmessageSender;
+use QlformNamespace\Module\Qlform\Site\Message\MessageDisplay;
+use QlformNamespace\Module\Qlform\Site\Model\FormModel;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -27,7 +33,7 @@ use plgQlformuploaderFiler;
  * (formerly named QlformHelper; the name QlformHelper is now used for the
  * Joomla HelperFactory helper)
  */
-class QlformProcessor
+class FormProcessor
 {
     /**
      * user customizable classes, living in php/classes/
@@ -47,13 +53,13 @@ class QlformProcessor
     public Form $form;
     public \stdClass $module;
     public string $formControl;
-    public modQlformDatabase $objDatabase;
-    public modQlformDatabaseExternal $objDatabaseexternal;
+    public FormDatabase $objDatabase;
+    public ExternalFormDatabase $objDatabaseexternal;
     public $obj_processor;
     public ?string $captchaToBeUsed = null;
-    public modelModqlform $obj_form;
+    public FormModel $obj_form;
     public string $linebreak = "\n";
-    private modQlformDatabase $db;
+    private FormDatabase $db;
     private DatabaseInterface $dbDriver;
     private CMSApplicationInterface $app;
     private $dbInsertId = null;
@@ -72,7 +78,7 @@ class QlformProcessor
         $this->arrMessages = [];
         $this->app = Factory::getApplication();
         $this->dbDriver = $dbDriver ?? self::getDatabaseDriver();
-        $this->db = new modQlformDatabase($this->dbDriver);
+        $this->db = new FormDatabase($this->dbDriver);
     }
 
     /**
@@ -104,7 +110,7 @@ class QlformProcessor
         $mailSent = false;
         if ('' !== $to) {
             $mailParams = ['emailsender' => $this->app->get('mailfrom'), 'emailreplyto' => $this->app->get('mailfrom')];
-            $objMailer = new modQlformMailer();
+            $objMailer = new Mailer();
             $mailSent = $objMailer->mail($to, Text::_('MOD_QLFORM_MSG_SMTP_TESTMAIL_SUBJECT'), [], $mailParams, Text::_('MOD_QLFORM_MSG_SMTP_TESTMAIL_MESSAGE'));
         }
         if (!$mailSent) {
@@ -357,7 +363,7 @@ class QlformProcessor
      */
     public function getForm(string $str_xml, $id)
     {
-        $this->obj_form  = new modelModqlform(['dbo' => $this->dbDriver]);
+        $this->obj_form  = new FormModel(['dbo' => $this->dbDriver]);
         // without MVCFactory the model has no dispatcher (deprecated in J6, exception in J7)
         $this->obj_form->setDispatcher($this->app->getDispatcher());
         $this->obj_form->form_name = 'qlform' . $id;
@@ -468,7 +474,7 @@ class QlformProcessor
      */
     public function displayMessages($type)
     {
-        $obj_messager = new modQlformMessager($this->arrMessages, $type);
+        $obj_messager = new MessageDisplay($this->arrMessages, $type);
         if (isset($obj_messager->message) && !empty($obj_messager->message)) return $obj_messager->message;
     }
 
@@ -493,9 +499,9 @@ class QlformProcessor
     public function connectToDatabase(array $paramsDatabaseExternal = []): bool
     {
         if (0 === count($paramsDatabaseExternal)) {
-            $this->objDatabase = new modQlformDatabase($this->dbDriver);
+            $this->objDatabase = new FormDatabase($this->dbDriver);
         } else {
-            $this->objDatabaseexternal = new modQlformDatabaseExternal($this->dbDriver, $paramsDatabaseExternal);
+            $this->objDatabaseexternal = new ExternalFormDatabase($this->dbDriver, $paramsDatabaseExternal);
         }
         return true;
     }
@@ -643,7 +649,7 @@ class QlformProcessor
     {
         $paramsMail = $this->mailPrepareParams($data, $copy);
         $data = $this->prepareDataWithXml($data, $form, $labels);
-        $obj_mailer = new modQlformMailer();
+        $obj_mailer = new Mailer();
         if (2 === (int)$this->params->get('emailseparator', 1)) $obj_mailer->separator = "\n";
         if (2 === (int)$this->params->get('emailseparator2', 1)) $obj_mailer->separator2 = "\n\n";
 
@@ -932,7 +938,7 @@ class QlformProcessor
         }
 
         $data = $this->prepareDataWithXml($data, $this->form, $this->params->get('jmessagelabels', 1));
-        $obj_jmessager = new modQlformJmessages($this->db);
+        $obj_jmessager = new JmessageSender($this->db);
         $message = $obj_jmessager->getDataAsString($data, $this->params->get('jmessagestringtype', 'json'), $this->params->get('jmessagestringseparator', '#'));
         $subject = Text::_((string)$this->params->get('jmessagesubject', 'qlform message'));
         $subject = $obj_jmessager->getSubject($subject, $data, $this->params->get('jmessagesubject2', ''));
@@ -975,7 +981,7 @@ class QlformProcessor
      */
     public function checkEmail($str): bool
     {
-        $obj_mailer = new modQlformMailer();
+        $obj_mailer = new Mailer();
         return $obj_mailer->checkEmail($str);
     }
 

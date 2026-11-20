@@ -12,15 +12,15 @@ namespace QlformNamespace\Module\Qlform\Tests\Unit\Helper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\FormFactoryInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
-use QlformNamespace\Module\Qlform\Site\Helper\QlformProcessor;
+use QlformNamespace\Module\Qlform\Site\Helper\FormProcessor;
 use QlformNamespace\Module\Qlform\Tests\Unit\QlformTestCase;
 
-#[CoversClass(QlformProcessor::class)]
-final class QlformProcessorTest extends QlformTestCase
+#[CoversClass(FormProcessor::class)]
+final class FormProcessorTest extends QlformTestCase
 {
-    private function processor(array $params = []): QlformProcessor
+    private function processor(array $params = []): FormProcessor
     {
-        $processor = new QlformProcessor($this->params($params), $this->module(), $this->db());
+        $processor = new FormProcessor($this->params($params), $this->module(), $this->db());
         $processor->formControl = 'jform';
         return $processor;
     }
@@ -85,15 +85,15 @@ final class QlformProcessorTest extends QlformTestCase
     {
         $pretext = 'general ~~de~~ Hallo ~~en~~ Hello';
 
-        $this->assertSame('Hallo', QlformProcessor::unfoldByPretextSwitch($pretext, 'de'));
-        $this->assertSame('Hello', QlformProcessor::unfoldByPretextSwitch($pretext, 'en'));
-        $this->assertSame($pretext, QlformProcessor::unfoldByPretextSwitch($pretext, 'fr'));
-        $this->assertSame($pretext, QlformProcessor::unfoldByPretextSwitch($pretext, ''));
+        $this->assertSame('Hallo', FormProcessor::unfoldByPretextSwitch($pretext, 'de'));
+        $this->assertSame('Hello', FormProcessor::unfoldByPretextSwitch($pretext, 'en'));
+        $this->assertSame($pretext, FormProcessor::unfoldByPretextSwitch($pretext, 'fr'));
+        $this->assertSame($pretext, FormProcessor::unfoldByPretextSwitch($pretext, ''));
     }
 
     public function testReplacePlaceholdersAcceptsNonStrings(): void
     {
-        $text = QlformProcessor::replacePlaceholders('Hi {{name}}, {{list}} {{count}} {{none}}', ['name' => 'Ann', 'list' => ['a', 'b'], 'count' => 3, 'none' => null]);
+        $text = FormProcessor::replacePlaceholders('Hi {{name}}, {{list}} {{count}} {{none}}', ['name' => 'Ann', 'list' => ['a', 'b'], 'count' => 3, 'none' => null]);
 
         $this->assertSame('Hi Ann, ["a","b"] 3 ', $text);
     }

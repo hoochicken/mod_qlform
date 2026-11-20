@@ -16,11 +16,11 @@ namespace QlformNamespace\Module\Qlform\Tests\Unit\Helper;
 use Joomla\CMS\Form\Form;
 use PHPUnit\Framework\Attributes\CoversClass;
 use QlformNamespace\Module\Qlform\Site\Helper\QlformHelper;
-use QlformNamespace\Module\Qlform\Site\Helper\QlformProcessor;
+use QlformNamespace\Module\Qlform\Site\Helper\FormProcessor;
 use QlformNamespace\Module\Qlform\Tests\Unit\QlformTestCase;
 
 #[CoversClass(QlformHelper::class)]
-#[CoversClass(QlformProcessor::class)]
+#[CoversClass(FormProcessor::class)]
 final class ProcessFlowTest extends QlformTestCase
 {
     private const VALID_POST = ['formSent' => '1', 'jform' => ['name' => 'Ann', 'email' => 'ann@example.org', 'subject' => 'Hi', 'message' => 'Hello there']];

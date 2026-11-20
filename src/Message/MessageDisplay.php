@@ -6,7 +6,7 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace QlformNamespace\Module\Qlform\Site\Helper;
+namespace QlformNamespace\Module\Qlform\Site\Message;
 
 
 
@@ -16,7 +16,7 @@ use Joomla\CMS\Factory;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-class modQlformMessager
+class MessageDisplay
 {
 
     public string $message = '';

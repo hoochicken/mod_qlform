@@ -5,7 +5,7 @@
  * @author        Mareike Riegel mareike.riegel@ql.de
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
-namespace QlformNamespace\Module\Qlform\Site\Helper;
+namespace QlformNamespace\Module\Qlform\Site\Database;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseFactory;
 use Joomla\Database\DatabaseInterface;
@@ -15,7 +15,7 @@ use Joomla\Registry\Registry;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-class modQlformDatabaseExternal extends modQlformDatabase
+class ExternalFormDatabase extends FormDatabase
 {
     private $params;
     private ?DatabaseInterface $dbExternal = null;

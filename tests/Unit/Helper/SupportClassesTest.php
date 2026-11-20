@@ -14,19 +14,19 @@ namespace QlformNamespace\Module\Qlform\Tests\Unit\Helper;
 use Joomla\Database\Pgsql\PgsqlDriver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use QlformNamespace\Module\Qlform\Site\Helper\modQlformDatabase;
-use QlformNamespace\Module\Qlform\Site\Helper\modQlformDatabaseExternal;
-use QlformNamespace\Module\Qlform\Site\Helper\modQlformJmessages;
-use QlformNamespace\Module\Qlform\Site\Helper\modQlformMailer;
-use QlformNamespace\Module\Qlform\Site\Helper\modQlformMessager;
-use QlformNamespace\Module\Qlform\Site\Helper\QlformProcessor;
+use QlformNamespace\Module\Qlform\Site\Database\FormDatabase;
+use QlformNamespace\Module\Qlform\Site\Database\ExternalFormDatabase;
+use QlformNamespace\Module\Qlform\Site\Message\JmessageSender;
+use QlformNamespace\Module\Qlform\Site\Mail\Mailer;
+use QlformNamespace\Module\Qlform\Site\Message\MessageDisplay;
+use QlformNamespace\Module\Qlform\Site\Helper\FormProcessor;
 use QlformNamespace\Module\Qlform\Tests\Unit\QlformTestCase;
 
-#[CoversClass(modQlformMailer::class)]
-#[CoversClass(modQlformDatabase::class)]
-#[CoversClass(modQlformDatabaseExternal::class)]
-#[CoversClass(modQlformJmessages::class)]
-#[CoversClass(modQlformMessager::class)]
+#[CoversClass(Mailer::class)]
+#[CoversClass(FormDatabase::class)]
+#[CoversClass(ExternalFormDatabase::class)]
+#[CoversClass(JmessageSender::class)]
+#[CoversClass(MessageDisplay::class)]
 final class SupportClassesTest extends QlformTestCase
 {
     private const MAIL_PARAMS = ['emailsender' => 'site@example.org', 'emailreplyto' => 'ann@example.org'];
@@ -44,7 +44,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testMailBodyHasHeadlineAndLabelledData(): void
     {
-        $mailer = new modQlformMailer();
+        $mailer = new Mailer();
         $body = $mailer->generateMail(self::labelled(['name' => 'Ann', 'email' => 'ann@example.org', 'subject' => 'Hi', 'message' => '<b>Hello</b>']), 'Contact', "Intro\n");
 
         $this->assertStringStartsWith("Contact\n\nHi\nAnn <ann@example.org>\n\nIntro\n", $body);
@@ -53,7 +53,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testMailIsSentWithSenderAndReplyTo(): void
     {
-        $this->assertTrue((new modQlformMailer())->mail('office@example.org', 'Contact', self::labelled(['name' => 'Ann']), self::MAIL_PARAMS));
+        $this->assertTrue((new Mailer())->mail('office@example.org', 'Contact', self::labelled(['name' => 'Ann']), self::MAIL_PARAMS));
 
         $this->assertSame(['office@example.org'], $this->sentMails[0]['to']);
         $this->assertSame('site@example.org', $this->sentMails[0]['sender']);
@@ -62,7 +62,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testOnlyCheckedFilesAreAttached(): void
     {
-        $mailer = new modQlformMailer();
+        $mailer = new Mailer();
         $mailer->files = [
             'cv' => ['fileChecked' => true, 'current' => '/tmp/cv', 'name' => 'cv.pdf', 'type' => 'application/pdf'],
             'virus' => ['fileChecked' => false, 'current' => '/tmp/virus', 'name' => 'virus.exe', 'type' => 'application/octet-stream'],
@@ -76,7 +76,7 @@ final class SupportClassesTest extends QlformTestCase
     public function testFailingMailReturnsFalseWithMessage(): void
     {
         $this->mailSucceeds = false;
-        $mailer = new modQlformMailer();
+        $mailer = new Mailer();
 
         $this->assertFalse($mailer->mail('office@example.org', 'Contact', [], self::MAIL_PARAMS));
         $this->assertSame(['smtp down'], $mailer->arrMessages);
@@ -84,7 +84,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testCheckEmail(): void
     {
-        $mailer = new modQlformMailer();
+        $mailer = new Mailer();
         $this->assertTrue($mailer->checkEmail('ann@example.org'));
         $this->assertFalse($mailer->checkEmail('ann@'));
         $this->assertFalse($mailer->checkEmail(''));
@@ -103,13 +103,13 @@ final class SupportClassesTest extends QlformTestCase
             });
 
         $data = ['name' => 'Ann'];
-        (new modQlformDatabase($db))->save('#__qlform', $data, 'id');
+        (new FormDatabase($db))->save('#__qlform', $data, 'id');
         $this->assertSame(17, $data->id, 'insert id is written back');
     }
 
     public function testDatabaseNamesComeFromSiteConfig(): void
     {
-        $database = new modQlformDatabase($this->db());
+        $database = new FormDatabase($this->db());
 
         $this->assertSame('joomla', $database->getDatabaseName());
         $this->assertSame('jos_qlform', $database->getTableName('#__qlform'));
@@ -118,7 +118,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testTableExists(): void
     {
-        $database = new modQlformDatabase($this->db(null, ['jos_users', 'jos_qlform']));
+        $database = new FormDatabase($this->db(null, ['jos_users', 'jos_qlform']));
 
         $this->assertTrue($database->tableExists('joomla', 'jos_qlform'));
         $this->assertFalse($database->tableExists('joomla', 'jos_missing'));
@@ -127,7 +127,7 @@ final class SupportClassesTest extends QlformTestCase
     public function testDatabaseFieldsToArray(): void
     {
         $fields = [(object) ['Field' => 'id'], (object) ['Field' => 'name']];
-        $this->assertSame(['id' => 0, 'name' => 1], (new modQlformDatabase($this->db()))->databaseFieldsObjectToArray($fields));
+        $this->assertSame(['id' => 0, 'name' => 1], (new FormDatabase($this->db()))->databaseFieldsObjectToArray($fields));
     }
 
     public function testSaveToDatabaseOnlyStoresExistingColumns(): void
@@ -136,7 +136,7 @@ final class SupportClassesTest extends QlformTestCase
         $db->expects($this->once())->method('insertObject')
             ->with('jos_qlform', $this->callback(fn ($row) => ['name' => 'Ann', 'email' => 'a@b.c'] === (array) $row));
 
-        $processor = new QlformProcessor($this->params([]), $this->module(), $db);
+        $processor = new FormProcessor($this->params([]), $this->module(), $db);
         $processor->connectToDatabase();
         $this->assertTrue($processor->checkTableExists($processor->objDatabase, '#__qlform', 1));
         $processor->saveToDatabase('jos_qlform', ['name' => 'Ann', 'email' => 'a@b.c', 'unknown' => 'x']);
@@ -145,7 +145,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testMissingTableIsReported(): void
     {
-        $processor = new QlformProcessor($this->params([]), $this->module(), $this->db(null, ['jos_users']));
+        $processor = new FormProcessor($this->params([]), $this->module(), $this->db(null, ['jos_users']));
         $processor->connectToDatabase();
 
         $this->assertFalse($processor->checkTableExists($processor->objDatabase, '#__qlform', 1));
@@ -163,7 +163,7 @@ final class SupportClassesTest extends QlformTestCase
     #[DataProvider('externalDriverProvider')]
     public function testExternalDatabaseDriver(string $driver, string $class): void
     {
-        $external = new modQlformDatabaseExternal($this->db(), ['driver' => $driver, 'host' => 'db.example.org', 'user' => 'u', 'password' => 'p', 'database' => 'forms', 'prefix' => 'x_']);
+        $external = new ExternalFormDatabase($this->db(), ['driver' => $driver, 'host' => 'db.example.org', 'user' => 'u', 'password' => 'p', 'database' => 'forms', 'prefix' => 'x_']);
 
         $connection = $external->getDatabase();
         $this->assertInstanceOf($class, $connection);
@@ -187,12 +187,12 @@ final class SupportClassesTest extends QlformTestCase
     #[DataProvider('jmessageFormatProvider')]
     public function testJmessageFormats(string $type, string $expected): void
     {
-        $this->assertSame($expected, (new modQlformJmessages(null))->getDataAsString(self::labelled(['name' => 'Ann']), $type, '#'));
+        $this->assertSame($expected, (new JmessageSender(null))->getDataAsString(self::labelled(['name' => 'Ann']), $type, '#'));
     }
 
     public function testJmessageSubjectAppendsFieldValues(): void
     {
-        $subject = (new modQlformJmessages(null))->getSubject('Contact', self::labelled(['name' => 'Ann', 'email' => 'a@b.c']), 'name, missing');
+        $subject = (new JmessageSender(null))->getSubject('Contact', self::labelled(['name' => 'Ann', 'email' => 'a@b.c']), 'name, missing');
         $this->assertSame('Contact - Ann', $subject);
     }
 
@@ -202,14 +202,14 @@ final class SupportClassesTest extends QlformTestCase
         $db->expects($this->exactly(2))->method('insertObject')
             ->with('#__messages', $this->callback(fn ($row) => 5 === $row->user_id_from && 'Contact' === $row->subject));
 
-        $processor = new QlformProcessor($this->params(['jmessagesender' => 5, 'jmessagerecipient' => 7, 'jmessagerecipients_additional' => '8, 7', 'jmessagesubject' => 'Contact']), $this->module(), $db);
+        $processor = new FormProcessor($this->params(['jmessagesender' => 5, 'jmessagerecipient' => 7, 'jmessagerecipients_additional' => '8, 7', 'jmessagesubject' => 'Contact']), $this->module(), $db);
         $processor->form = $this->createMock(\Joomla\CMS\Form\Form::class);
         $processor->sendJmessageAll(['name' => 'Ann']);
     }
 
     public function testJmessageWithoutSenderIsReported(): void
     {
-        $processor = new QlformProcessor($this->params(['jmessagerecipient' => 7]), $this->module(), $this->db());
+        $processor = new FormProcessor($this->params(['jmessagerecipient' => 7]), $this->module(), $this->db());
         $processor->sendJmessageAll(['name' => 'Ann']);
 
         $this->assertSame('MOD_QLFORM_MSG_JMESSAGEINSERTSENDERANDRECIPIENTSENDER', $processor->arrMessages[0]['str']);
@@ -219,7 +219,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testMessagesAreRenderedAsParagraphs(): void
     {
-        $messager = new modQlformMessager([['str' => 'Thanks'], ['str' => '<ul><li>x</li></ul>']], 1);
+        $messager = new MessageDisplay([['str' => 'Thanks'], ['str' => '<ul><li>x</li></ul>']], 1);
 
         $this->assertSame("<p>Thanks</p>\n<ul><li>x</li></ul>\n", $messager->message);
         $this->assertSame([], $this->enqueued);
@@ -227,7 +227,7 @@ final class SupportClassesTest extends QlformTestCase
 
     public function testMessagesAsJoomlaMessages(): void
     {
-        new modQlformMessager([['str' => 'Thanks'], ['str' => 'Failed', 'warning' => 1], ['str' => '  ']], 2);
+        new MessageDisplay([['str' => 'Thanks'], ['str' => 'Failed', 'warning' => 1], ['str' => '  ']], 2);
 
         $this->assertSame([['Thanks', 'message'], ['Failed', 'error']], $this->enqueued);
     }

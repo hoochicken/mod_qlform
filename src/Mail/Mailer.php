@@ -6,7 +6,7 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace QlformNamespace\Module\Qlform\Site\Helper;
+namespace QlformNamespace\Module\Qlform\Site\Mail;
 
 use Exception;
 use Joomla\CMS\Factory;
@@ -17,7 +17,7 @@ use Joomla\CMS\Mail\MailerFactoryInterface;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-class modQlformMailer
+class Mailer
 {
     public string $separator = '';
     public string $separator2 = '';

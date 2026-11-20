@@ -12,7 +12,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\Registry\Registry;
 use Joomla\CMS\Helper\ModuleHelper;
-use QlformNamespace\Module\Qlform\Site\Helper\QlformProcessor;
+use QlformNamespace\Module\Qlform\Site\Helper\FormProcessor;
 
 defined('_JEXEC') or die;
 
@@ -22,7 +22,7 @@ $objCaptchaEnabled = false;
 /** @var \Joomla\CMS\Form\Form $objForm*/
 /** @var stdClass $module*/
 /** @var bool $boolFieldModuleId*/
-/** @var QlformProcessor $objHelper*/
+/** @var FormProcessor $objHelper*/
 /** @var bool $boolShowCaptcha */
 /** @var \Joomla\CMS\Captcha\Captcha|null $objCaptcha */
 /** @var int $numModuleId */

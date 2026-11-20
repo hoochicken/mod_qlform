@@ -6,7 +6,7 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace QlformNamespace\Module\Qlform\Site\Helper;
+namespace QlformNamespace\Module\Qlform\Site\Database;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -17,7 +17,7 @@ use Joomla\Database\DatabaseDriver;
 use Joomla\Database\Mysqli\MysqliDriver;
 use Joomla\Registry\Registry;
 
-class modQlformDatabase
+class FormDatabase
 {
 
     protected $db;

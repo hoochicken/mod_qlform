@@ -6,16 +6,16 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace QlformNamespace\Module\Qlform\Site\Helper;
+namespace QlformNamespace\Module\Qlform\Site\Model;
 
 use Joomla\CMS\Form\Form;
-use Joomla\CMS\MVC\Model\FormModel;
+use Joomla\CMS\MVC\Model\FormModel as BaseFormModel;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-class modelModqlform extends FormModel
+class FormModel extends BaseFormModel
 {
     public string $str_xml = '';
     public ?string $form_name = null;

@@ -28,7 +28,7 @@ use Joomla\Registry\Registry;
  * Module helper, created by Joomla's HelperFactory (Dispatcher and com_ajax).
  *
  * Contains the request flow that formerly lived in mod_qlform.php.
- * The actual form/mail/database work is done by QlformProcessor.
+ * The actual form/mail/database work is done by FormProcessor.
  */
 class QlformHelper implements DatabaseAwareInterface
 {
@@ -102,12 +102,12 @@ class QlformHelper implements DatabaseAwareInterface
      */
     public function process(\stdClass $module, Registry $params, CMSApplicationInterface $app, bool $ajax = false): array
     {
-        QlformProcessor::loadCustomClasses();
+        FormProcessor::loadCustomClasses();
 
         $input = $app->getInput();
         $post = $input->post;
 
-        $objHelper = new QlformProcessor($params, $module, $this->getDatabase());
+        $objHelper = new FormProcessor($params, $module, $this->getDatabase());
         $objHelper->formControl = (string)$params->get('formControl', 'jform');
 
         $validated = false;
@@ -276,7 +276,7 @@ class QlformHelper implements DatabaseAwareInterface
      * Everything that happens after a successful validation:
      * file upload, e-mail, database, jmessage, custom actions, send copy, redirect
      */
-    private function handleValidatedData(QlformProcessor $objHelper, Registry $params, \stdClass $module, $objForm, CMSApplicationInterface $app, array &$data, array $dataToValidate, bool $ajax, bool $boolCheckDatabase, bool $boolCheckDatabaseExternal, array $arrParamsDatabaseExternal): void
+    private function handleValidatedData(FormProcessor $objHelper, Registry $params, \stdClass $module, $objForm, CMSApplicationInterface $app, array &$data, array $dataToValidate, bool $ajax, bool $boolCheckDatabase, bool $boolCheckDatabaseExternal, array $arrParamsDatabaseExternal): void
     {
         $input = $app->getInput();
 
