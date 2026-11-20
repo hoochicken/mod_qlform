@@ -8,164 +8,71 @@
 
 namespace QlformNamespace\Module\Qlform\Site\Database;
 
+use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseInterface;
+
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
-use Joomla\CMS\Factory;
-use Joomla\Database\DatabaseDriver;
-use Joomla\Database\Mysqli\MysqliDriver;
-use Joomla\Registry\Registry;
-
-class FormDatabase
+/**
+ * Stores form data in a database, by default the Joomla! database of this site
+ */
+class FormDatabase implements FormDatabaseInterface
 {
-
-    protected $db;
-
-    public function __construct(DatabaseDriver $db, ?array $params = null)
-    {
-        $this->db = $db;
-    }
+    protected DbConfig $config;
 
     /**
-     * Method for getting database fields
-     *
-     * @return  DatabaseDriver
+     * @param DatabaseInterface $db connection to use
+     * @param DbConfig|null $config name/prefix of that database; default: the site's configuration.php
      */
-    function getDatabase(): DatabaseDriver
+    public function __construct(protected DatabaseInterface $db, ?DbConfig $config = null)
+    {
+        $this->config = $config ?? DbConfig::fromApplication(Factory::getApplication());
+    }
+
+    public function getDatabase(): DatabaseInterface
     {
         return $this->db;
     }
 
-    /**
-     * Method for storing data to database
-     *
-     * @param string $table Name of table to save data in
-     * @param array $data data to be stored
-     *
-     * @return  mixed A database resource if successful, FALSE if not.
-     *
-     */
-    public function save(string $table, &$data, ?string $uniqueIdColumnName = null)
+    public function getConfig(): DbConfig
     {
-        $db = $this->getDatabase();
-        $data = $this->objectToArrayOrTheOtherWay($data);
-        return $db->insertObject($table, $data, $uniqueIdColumnName);
+        return $this->config;
     }
 
-    /**
-     * Method for getting database fields
-     *
-     * @param string $database database name
-     * @param string $table Name of table to save data in
-     *
-     * @return array
-     *
-     */
-    function getDatabaseFields(string $database, string $table)
+    public function getDatabaseName(): string
     {
-        $db = $this->getDatabase();
-        $db->setQuery('SHOW COLUMNS FROM `' . $table . '` FROM `' . $database . '` ');
-        return $db->loadObjectList();
+        return $this->config->database;
     }
 
-    /**
-     * Method for checking if table exists
-     *
-     * @param string $database database name
-     * @param string $table Name of table to save data in
-     *
-     * @return bool|string insert query
-     */
-    function tableExists($database, $table)
+    public function getPrefix(): string
     {
-        $db = $this->getDatabase();
-        $db->setQuery('SHOW TABLES FROM `' . $database . '`');
-        return in_array($table, $db->loadColumn(), true);
+        return $this->config->prefix;
     }
 
-    /**
-     * Method for checking if database exists
-     *
-     * @param string $database database name
-     *
-     * @return  string insert query
-     *
-     */
-    function databaseExists($database)
+    public function getTableName(string $table): string
     {
-        $db = $this->getDatabase();
-        return true;
+        return str_starts_with($table, '#__')
+            ? $this->getPrefix() . substr($table, 3)
+            : $table;
     }
 
-    /**
-     * Method for getting Joomla! table name
-     *
-     * @return  string table name
-     *
-     */
-    function getTableName($table)
+    public function tableExists(string $table): bool
     {
-        if (str_contains($table, '#__')) $table = $this->getPrefix() . substr($table, 3);
-        return $table;
+        return in_array($this->getTableName($table), $this->getDatabase()->getTableList(), true);
     }
 
-    /**
-     * Method for getting Joomla! database name
-     *
-     * @return  string database name
-     *
-     */
-    function getDatabaseName()
+    public function getColumnNames(string $table): array
     {
-        return (string)Factory::getApplication()->get('db');
+        return array_keys($this->getDatabase()->getTableColumns($this->getTableName($table)));
     }
 
-    /**
-     * Method for getting Joomla! prefix name
-     *
-     * @return  string database name
-     *
-     */
-    function getPrefix()
+    public function save(string $table, array $data, ?string $uniqueIdColumn = null): mixed
     {
-        return (string)Factory::getApplication()->get('dbprefix');
-    }
+        $row = (object) $data;
+        $this->getDatabase()->insertObject($this->getTableName($table), $row, $uniqueIdColumn);
 
-    /**
-     * Method to turn object to array with database fields
-     *
-     * @param string $database database name
-     * @param string $table Name of table to save data in
-     *
-     * @return  string insert query
-     *
-     */
-    function databaseFieldsObjectToArray($arrFields)
-    {
-        return array_flip(array_column((array)$arrFields, 'Field'));
-    }
-
-    /**
-     * Method to turn object to array
-     *
-     * @param string $database database name
-     * @param string $table Name of table to save data in
-     *
-     * @return  string insert query
-     *
-     */
-    function objectToArrayOrTheOtherWay($input)
-    {
-        $output = $input;
-        if (is_object($input)) {
-            $output = [];
-            foreach ($input as $k => $v) $output[$k] = $v;
-        }
-        if (is_array($input)) {
-            $output = new \stdClass();
-            foreach ($input as $k => $v) $output->$k = $v;
-        }
-        return $output;
+        return null === $uniqueIdColumn ? null : ($row->{$uniqueIdColumn} ?? null);
     }
 }

@@ -5,83 +5,33 @@
  * @author        Mareike Riegel mareike.riegel@ql.de
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
+
 namespace QlformNamespace\Module\Qlform\Site\Database;
-use Joomla\Database\DatabaseDriver;
+
 use Joomla\Database\DatabaseFactory;
 use Joomla\Database\DatabaseInterface;
-use Joomla\Registry\Registry;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+/**
+ * Stores form data in another database (module settings "external database").
+ * The connection is opened on first use.
+ */
 class ExternalFormDatabase extends FormDatabase
 {
-    private $params;
-    private ?DatabaseInterface $dbExternal = null;
+    private ?DatabaseInterface $connection = null;
+    private DatabaseFactory $factory;
 
-    /**
-     * Method for construction darabase params
-     *
-     * @param $db
-     * @param $params
-     */
-    function __construct(DatabaseDriver $db, ?array $params = null)
+    public function __construct(DbConfig $config, ?DatabaseFactory $factory = null)
     {
-        $this->params = $params;
-        parent::__construct($db);
+        $this->config = $config;
+        $this->factory = $factory ?? new DatabaseFactory();
     }
 
-    /**
-     * Method for construction darabase params
-     *
-     * @return  DatabaseInterface
-     */
-    function getDatabase(): DatabaseDriver
+    public function getDatabase(): DatabaseInterface
     {
-        if (null === $this->dbExternal) {
-            $options = $this->params;
-            $driver = (string)($options['driver'] ?? '') ?: 'mysqli';
-            // legacy option value "postgre" => Joomla 6 driver name "pgsql"
-            if ('postgre' === $driver) {
-                $driver = 'pgsql';
-            }
-            $options['driver'] = $driver;
-            $this->dbExternal = (new DatabaseFactory())->getDriver($driver, $options);
-        }
-        return $this->dbExternal;
-    }
-
-    /**
-     * Method for getting Joomla! database name
-     *
-     * @return  string database name
-     *
-     */
-    function getDatabaseName(): string
-    {
-        return $this->params['database'];
-    }
-
-    /**
-     * Method for getting Joomla! prefix name
-     *
-     * @return  string database name
-     *
-     */
-    function getPrefix(): string
-    {
-        return $this->params['prefix'];
-    }
-
-    /**
-     * Method for getting Joomla! database name
-     *
-     * @return  string database name
-     *
-     */
-    function getTableName($table): string
-    {
-        return $table;
+        return $this->connection ??= $this->factory->getDriver($this->config->driver, $this->config->toDriverOptions());
     }
 }

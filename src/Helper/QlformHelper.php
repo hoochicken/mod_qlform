@@ -19,6 +19,7 @@ use Joomla\Database\DatabaseAwareInterface;
 use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
+use QlformNamespace\Module\Qlform\Site\Database\DbConfig;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -161,18 +162,13 @@ class QlformHelper implements DatabaseAwareInterface
             // check database connection
             $boolCheckDatabase = false;
             if ($params->get('todoDatabase')) {
-                $objHelper->connectToDatabase();
-                $boolCheckDatabase = $objHelper->checkDatabase($objHelper->objDatabase, $params->get('databasetable'), $strXml, $params->get('showDatabaseFormError'), $params->get('databaseaddcreated'));
+                $boolCheckDatabase = $objHelper->checkDatabase($objHelper->connectToDatabase(), (string)$params->get('databasetable', ''), $strXml, (bool)$params->get('showDatabaseFormError'), (bool)$params->get('databaseaddcreated'));
             }
 
             $boolCheckDatabaseExternal = false;
-            $arrParamsDatabaseExternal = [];
             if ($params->get('todoDatabaseExternal')) {
-                foreach (['driver', 'host', 'user', 'password', 'database', 'prefix'] as $strAttribute) {
-                    $arrParamsDatabaseExternal[$strAttribute] = (string)$params->get('databaseexternal' . $strAttribute, '');
-                }
-                $objHelper->connectToDatabase($arrParamsDatabaseExternal);
-                $boolCheckDatabaseExternal = $objHelper->checkDatabase($objHelper->objDatabaseexternal, $params->get('databaseexternaltable'), $strXml, $params->get('showDatabaseexternalFormError'), $params->get('databaseexternaladdcreated'));
+                $externalDatabase = $objHelper->connectToDatabase(DbConfig::fromModuleParams($params));
+                $boolCheckDatabaseExternal = $objHelper->checkDatabase($externalDatabase, (string)$params->get('databaseexternaltable', ''), $strXml, (bool)$params->get('showDatabaseexternalFormError'), (bool)$params->get('databaseexternaladdcreated'));
             }
 
             /* validation server side */
@@ -240,7 +236,7 @@ class QlformHelper implements DatabaseAwareInterface
             }
 
             if ($validated) {
-                $this->handleValidatedData($objHelper, $params, $module, $objForm, $app, $data, $dataToValidate ?? [], $ajax, $boolCheckDatabase, $boolCheckDatabaseExternal, $arrParamsDatabaseExternal);
+                $this->handleValidatedData($objHelper, $params, $module, $objForm, $app, $data, $dataToValidate ?? [], $ajax, $boolCheckDatabase, $boolCheckDatabaseExternal);
             }
 
             if (!$ajax) {
@@ -276,7 +272,7 @@ class QlformHelper implements DatabaseAwareInterface
      * Everything that happens after a successful validation:
      * file upload, e-mail, database, jmessage, custom actions, send copy, redirect
      */
-    private function handleValidatedData(FormProcessor $objHelper, Registry $params, \stdClass $module, $objForm, CMSApplicationInterface $app, array &$data, array $dataToValidate, bool $ajax, bool $boolCheckDatabase, bool $boolCheckDatabaseExternal, array $arrParamsDatabaseExternal): void
+    private function handleValidatedData(FormProcessor $objHelper, Registry $params, \stdClass $module, $objForm, CMSApplicationInterface $app, array &$data, array $dataToValidate, bool $ajax, bool $boolCheckDatabase, bool $boolCheckDatabaseExternal): void
     {
         $input = $app->getInput();
 
@@ -338,7 +334,7 @@ class QlformHelper implements DatabaseAwareInterface
             if ($params->get('showDataSavedToDatabase')) {
                 $objHelper->arrMessages[] = ['str' => '<strong>' . Text::_('MOD_QLFORM_SHOWDATASAVEDTODATABASE_LABEL') . '</strong><br />' . $objHelper->dump($dataJsonified, 'foreachstring')];
             }
-            $objHelper->saveToDatabase($params->get('databasetable'), $dataJsonified, [], $params->get('dbUniqueId'));
+            $objHelper->setDbInsertId($objHelper->saveToDatabase($objHelper->objDatabase, (string)$params->get('databasetable', ''), $dataJsonified, $params->get('dbUniqueId')));
         }
 
         /* DATABASE EXTERNAL */
@@ -352,7 +348,7 @@ class QlformHelper implements DatabaseAwareInterface
             if ($params->get('showDataSavedToDatabaseexternal')) {
                 $objHelper->arrMessages[] = ['str' => '<strong>' . Text::_('MOD_QLFORM_SHOWDATASAVEDTODATABASE_LABEL') . '</strong><br />' . $objHelper->dump($dataJsonified, 'foreachstring')];
             }
-            $objHelper->saveToDatabase($params->get('databaseexternaltable'), $dataJsonified, $arrParamsDatabaseExternal, $params->get('dbExternalUniqueId'));
+            $objHelper->setDbExternalInsertId($objHelper->saveToDatabase($objHelper->objDatabaseexternal, (string)$params->get('databaseexternaltable', ''), $dataJsonified, $params->get('dbExternalUniqueId')));
         }
 
         /* CUSTOM ACTIONS */

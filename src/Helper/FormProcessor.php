@@ -17,8 +17,10 @@ use Joomla\CMS\Uri\Uri;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
 use plgQlformuploaderFiler;
+use QlformNamespace\Module\Qlform\Site\Database\DbConfig;
 use QlformNamespace\Module\Qlform\Site\Database\ExternalFormDatabase;
 use QlformNamespace\Module\Qlform\Site\Database\FormDatabase;
+use QlformNamespace\Module\Qlform\Site\Database\FormDatabaseInterface;
 use QlformNamespace\Module\Qlform\Site\Mail\Mailer;
 use QlformNamespace\Module\Qlform\Site\Message\JmessageSender;
 use QlformNamespace\Module\Qlform\Site\Message\MessageDisplay;
@@ -53,13 +55,13 @@ class FormProcessor
     public Form $form;
     public \stdClass $module;
     public string $formControl;
-    public FormDatabase $objDatabase;
-    public ExternalFormDatabase $objDatabaseexternal;
+    public ?FormDatabaseInterface $objDatabase = null;
+    public ?FormDatabaseInterface $objDatabaseexternal = null;
     public $obj_processor;
     public ?string $captchaToBeUsed = null;
     public FormModel $obj_form;
     public string $linebreak = "\n";
-    private FormDatabase $db;
+    private FormDatabaseInterface $db;
     private DatabaseInterface $dbDriver;
     private CMSApplicationInterface $app;
     private $dbInsertId = null;
@@ -491,87 +493,53 @@ class FormProcessor
     }
 
     /**
-     * Method for checking database
-     *
-     * @param array $paramsDatabaseExternal empty for Joomla! database, else connection params of external database
-     * @return  bool
+     * Connect to the Joomla! database (no config) or to an external database
      */
-    public function connectToDatabase(array $paramsDatabaseExternal = []): bool
+    public function connectToDatabase(?DbConfig $externalConfig = null): FormDatabaseInterface
     {
-        if (0 === count($paramsDatabaseExternal)) {
-            $this->objDatabase = new FormDatabase($this->dbDriver);
-        } else {
-            $this->objDatabaseexternal = new ExternalFormDatabase($this->dbDriver, $paramsDatabaseExternal);
+        if (null === $externalConfig) {
+            return $this->objDatabase = new FormDatabase($this->dbDriver);
         }
-        return true;
+        return $this->objDatabaseexternal = new ExternalFormDatabase($externalConfig);
     }
 
     /**
-     * Method for saving data in database
+     * Save the data into the table; only columns existing in the table are stored
      *
-     * @param string $table Name of table to save data in
-     * @param $data
-     * @param array $paramsDatabaseExternal
-     * @return  bool    true on success, false on failure
+     * @return mixed the new value of the unique id column, null without one
+     * @throws \RuntimeException on database errors
      */
-    public function saveToDatabase($table, $data, $paramsDatabaseExternal = [], ?string $uniqueIdColumn = null)
+    public function saveToDatabase(FormDatabaseInterface $database, string $table, array $data, ?string $uniqueIdColumn = null): mixed
     {
-        $data = array_intersect_key($data, $this->arrTableFields);
-        $uniqueIdColumn = trim((string)$uniqueIdColumn) ?: null;
-        if (0 == count($paramsDatabaseExternal)) {
-            $this->objDatabase->save($table, $data, $uniqueIdColumn);
-            $this->setDbInsertId(null !== $uniqueIdColumn ? ($data->{$uniqueIdColumn} ?? null) : null);
-            return true;
-        }
-        $this->objDatabaseexternal->save($table, $data, $uniqueIdColumn);
-        $this->setDbExternalInsertId(null !== $uniqueIdColumn ? ($data->{$uniqueIdColumn} ?? null) : null);
-        return true;
+        $data = array_intersect_key($data, array_flip($database->getColumnNames($table)));
+        $uniqueIdColumn = trim((string) $uniqueIdColumn) ?: null;
+        return $database->save($table, $data, $uniqueIdColumn);
     }
 
     /**
-     * Method for checking database
-     *
-     * @param $objDatabase
-     * @param string $table Name of table to save data in
-     * @param $str_xml
-     * @param $showErrors
-     * @param $fieldCreated
-     * @return  mixed    array with table cols on success, false on failure
+     * Check table exists and compare its columns with the form fields
      */
-    public function checkDatabase($objDatabase, $table, $str_xml, $showErrors, $fieldCreated)
+    public function checkDatabase(FormDatabaseInterface $database, string $table, string $strXml, bool $showErrors, bool $fieldCreated): bool
     {
-        //echo "<pre>"; print_r($objDatabase->getDatabaseName());
-        $mixCheckTable = $this->checkTableExists($objDatabase, $table, $showErrors);
-        $this->compareTableToData($this->arrTableFields, $str_xml, $showErrors, $table, $fieldCreated, $objDatabase->getDatabaseName());
-        return $mixCheckTable;
+        $tableExists = $this->checkTableExists($database, $table, $showErrors);
+        $this->compareTableToData($this->arrTableFields, $strXml, $showErrors, $table, $fieldCreated, $database->getDatabaseName());
+        return $tableExists;
     }
 
     /**
-     * Method for checking if table exists
-     *
-     * @param string $table Name of table to save data in
-     * @param bool $showErrors If to raise Errors or let be
-     *
-     * @return  bool    truewith table cols on success, false on failure
-     *
+     * Check if the table exists, fills $this->arrTableFields (column => index)
      */
-    public function checkTableExists($objDatabase, $table, $showErrors)
+    public function checkTableExists(FormDatabaseInterface $database, string $table, bool $showErrors): bool
     {
-        $strDatabase = $objDatabase->getDatabaseName();
-        if (false == $objDatabase->databaseExists($strDatabase)) {
-            $this->arrMessages[] = ['warning' => 1, 'str' => sprintf(Text::_('MOD_QLFORM_DBNOTFOUND'), $strDatabase)];
+        $this->arrTableFields = [];
+        $tableName = $database->getTableName($table);
+        if (!$database->tableExists($table)) {
+            if ($showErrors) {
+                $this->arrMessages[] = ['warning' => 1, 'str' => sprintf(Text::_('MOD_QLFORM_DBTABLENOTFOUND'), $tableName, $database->getDatabaseName())];
+            }
             return false;
         }
-        $table = $objDatabase->getTableName($table);
-        $tableExists = $objDatabase->tableExists($strDatabase, $table);
-
-        $this->arrTableFields = [];
-        if (false == $tableExists && 1 == $showErrors) {
-            $this->arrMessages[] = ['warning' => 1, 'str' => sprintf(Text::_('MOD_QLFORM_DBTABLENOTFOUND'), $table, $strDatabase)];
-        }
-        if (false == $tableExists) return false;
-        $arrDatabase = $objDatabase->getDatabaseFields($strDatabase, $table);
-        $this->arrTableFields = $objDatabase->databaseFieldsObjectToArray($arrDatabase);
+        $this->arrTableFields = array_flip($database->getColumnNames($table));
         return true;
     }
 

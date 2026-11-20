@@ -112,7 +112,7 @@ final class CodeQualityTest extends TestCase
             $shortName = substr($class, strrpos($class, '\\') + 1);
 
             $this->assertMatchesRegularExpression('/^namespace\s+' . preg_quote($expectedNs, '/') . ';/m', $code, "$relative: wrong namespace");
-            $this->assertMatchesRegularExpression('/^(abstract\s+|final\s+)?class\s+' . $shortName . '\b/m', $code, "$relative: class name differs from file name");
+            $this->assertMatchesRegularExpression('/^((abstract|final)\s+)?(class|interface|trait|enum)\s+' . $shortName . '\b/m', $code, "$relative: class name differs from file name");
         }
     }
 
@@ -120,7 +120,7 @@ final class CodeQualityTest extends TestCase
     public function testEverySrcClassLoads(): void
     {
         foreach (self::srcClasses() as $relative => $class) {
-            $this->assertTrue(class_exists($class), "$class ($relative) can not be loaded");
+            $this->assertTrue(class_exists($class) || interface_exists($class), "$class ($relative) can not be loaded");
         }
     }
 

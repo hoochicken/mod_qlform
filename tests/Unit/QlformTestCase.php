@@ -165,10 +165,10 @@ abstract class QlformTestCase extends TestCase
      * database double with a fluent query builder
      *
      * @param mixed $loadObject result of loadObject()
-     * @param array $loadColumn result of loadColumn()
-     * @param array $loadObjectList result of loadObjectList()
+     * @param string[] $tables result of getTableList()
+     * @param array<string, string[]> $columns table => column names, for getTableColumns()
      */
-    protected function db($loadObject = null, array $loadColumn = [], array $loadObjectList = []): DatabaseInterface&MockObject
+    protected function db($loadObject = null, array $tables = [], array $columns = []): DatabaseInterface&MockObject
     {
         $query = $this->createMock(QueryInterface::class);
         foreach (['select', 'from', 'where', 'whereIn', 'bind', 'order'] as $method) {
@@ -182,8 +182,10 @@ abstract class QlformTestCase extends TestCase
         $db->method('quote')->willReturnArgument(0);
         $db->method('setQuery')->willReturnSelf();
         $db->method('loadObject')->willReturn($loadObject);
-        $db->method('loadColumn')->willReturn($loadColumn);
-        $db->method('loadObjectList')->willReturn($loadObjectList);
+        $db->method('getTableList')->willReturn($tables);
+        $db->method('getTableColumns')->willReturnCallback(
+            fn ($table) => array_fill_keys($columns[$table] ?? [], 'varchar')
+        );
         return $db;
     }
 
