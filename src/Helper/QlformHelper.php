@@ -61,7 +61,7 @@ class QlformHelper implements DatabaseAwareInterface
         $layoutData = $this->process($module, $params, $app, true);
 
         $arrReturn = array_column($layoutData['objHelper']->arrMessages, 'str');
-        echo new JsonResponse(['messages' => $arrReturn, 'moduleId' => (int)$module->id], implode('. ', $arrReturn), !$layoutData['validated']);
+        echo  new JsonResponse(['messages' => $arrReturn, 'moduleId' => (int)$module->id], implode('. ', $arrReturn), !$layoutData['validated']);
         $app->close();
     }
 
@@ -136,7 +136,8 @@ class QlformHelper implements DatabaseAwareInterface
             }
 
             // Xml: getting xml string from params
-            $strXml = $objHelper->transformText((string)$params->get('xml', ''));
+            $strXmlRaw = (string)$params->get('xml', '');
+            $strXml = $objHelper->transformText($strXmlRaw);
 
             // add additional fields like user id, module id etc.
             $objHelper->createAdditionalFields();

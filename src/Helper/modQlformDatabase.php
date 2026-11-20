@@ -14,13 +14,15 @@ namespace QlformNamespace\Module\Qlform\Site\Helper;
 
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseDriver;
+use Joomla\Database\Mysqli\MysqliDriver;
+use Joomla\Registry\Registry;
 
 class modQlformDatabase
 {
 
     protected $db;
 
-    public function __construct($db)
+    public function __construct(DatabaseDriver $db, ?array $params = null)
     {
         $this->db = $db;
     }
@@ -30,7 +32,7 @@ class modQlformDatabase
      *
      * @return  DatabaseDriver
      */
-    function getDatabase()
+    function getDatabase(): DatabaseDriver
     {
         return $this->db;
     }

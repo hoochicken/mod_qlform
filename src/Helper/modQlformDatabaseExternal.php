@@ -6,8 +6,10 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 namespace QlformNamespace\Module\Qlform\Site\Helper;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseFactory;
 use Joomla\Database\DatabaseInterface;
+use Joomla\Registry\Registry;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -24,7 +26,7 @@ class modQlformDatabaseExternal extends modQlformDatabase
      * @param $db
      * @param $params
      */
-    function __construct($db, $params)
+    function __construct(DatabaseDriver $db, ?array $params = null)
     {
         $this->params = $params;
         parent::__construct($db);
@@ -35,7 +37,7 @@ class modQlformDatabaseExternal extends modQlformDatabase
      *
      * @return  DatabaseInterface
      */
-    function getDatabase()
+    function getDatabase(): DatabaseDriver
     {
         if (null === $this->dbExternal) {
             $options = $this->params;
