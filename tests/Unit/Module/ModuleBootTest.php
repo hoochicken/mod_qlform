@@ -140,6 +140,40 @@ final class ModuleBootTest extends QlformTestCase
         $this->assertStringNotContainsString('JabBerwOcky', $html, 'no honeypot unless configured');
     }
 
+    public function testBootstrap5Markup(): void
+    {
+        $html = $this->render();
+
+        $this->assertMatchesRegularExpression('/<div class="mb-3 control-group jform_name labelled/', $html);
+        $this->assertMatchesRegularExpression('/<label[^>]+class="form-label[^"]*"[^>]*for="jform_name"|<label[^>]+for="jform_name"[^>]*class="form-label/', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]+class="form-control/', $html, 'J6 field layouts');
+        $this->assertMatchesRegularExpression('/<button class="btn btn-primary submit" type="submit">/', $html);
+        foreach (['btn-large', 'control-label', 'form-horizontal', 'span12'] as $bootstrap2) {
+            $this->assertStringNotContainsString($bootstrap2, $html, "Bootstrap 2 class $bootstrap2");
+        }
+    }
+
+    public function testCheckboxLabelSitsInFormCheck(): void
+    {
+        $html = $this->render(['todoSendcopy' => 1, 'sendcopyType' => 1]);
+
+        $this->assertMatchesRegularExpression('#<div class="form-check[^"]*">\s*<input[^>]+type="checkbox"[^>]+name="jform\[sendcopy\]".*?<label[^>]+class="form-check-label[^"]*"[^>]*>.*?</label>\s*</div>#s', $html);
+    }
+
+    public function testEmptyMessageBoxIsHiddenWithoutCss(): void
+    {
+        $html = $this->render(['ajax' => 1]);
+
+        $this->assertMatchesRegularExpression('/<div class="qlform message alert alert-info" role="alert" aria-live="polite" hidden>/', $html);
+    }
+
+    public function testHoneypotIsHiddenAndNotAutofilled(): void
+    {
+        $html = $this->render(['honeypot' => 1]);
+
+        $this->assertMatchesRegularExpression('#<div hidden aria-hidden="true" style="display:none;">\s*<input name="JabBerwOcky" type="text" value="" tabindex="-1" autocomplete="off"/>#', $html);
+    }
+
     public function testOptionalHiddenInputs(): void
     {
         $html = $this->render(['honeypot' => 1, 'fieldModuleId' => 1, 'user_id' => 1]);

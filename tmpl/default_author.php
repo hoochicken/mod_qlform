@@ -5,7 +5,7 @@
  * @author        Mareike Riegel mareike.riegel@ql.de
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
-// no direct access
-defined('_JEXEC') or die;
+
+\defined('_JEXEC') or die;
 ?>
-<div class="author">qlform generator by <a href="https://ql.de" target="_blank">ql.de</a></div>
+<div class="author small text-body-secondary">qlform generator by <a href="https://ql.de" target="_blank" rel="noopener">ql.de</a></div>

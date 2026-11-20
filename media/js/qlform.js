@@ -3,7 +3,7 @@ jQuery(document).ready(
       let objMessage = jQuery('.qlform.message.alert');
       jQuery.each(objMessage, function (index, value) {
           if ('' === objMessage.text().trim()) {
-              jQuery(objMessage[index]).addClass('hidden');
+              jQuery(objMessage[index]).prop('hidden', true);
           }
       });
 
@@ -30,7 +30,7 @@ jQuery(document).ready(
               async: true,
               success: function (objResult) {
                   objMessage.html(objResult.message);
-                  objMessage.removeClass('hidden');
+                  objMessage.prop('hidden', false);
                   let moduleId = objResult.data ? objResult.data.moduleId : null;
                   let function_name = 'qlformAfterSend_' + moduleId;
                   if ('function' === typeof window[function_name]) {
@@ -40,8 +40,8 @@ jQuery(document).ready(
               error: function (objResult) {
                   let message = (objResult.responseJSON && objResult.responseJSON.message) ? objResult.responseJSON.message : objResult.statusText;
                   objMessage.html(message);
-                  objMessage.removeClass('hidden');
-                  objForm.removeClass('hidden');
+                  objMessage.prop('hidden', false);
+                  objForm.prop('hidden', false);
               }
           };
           jQuery.ajax(objParams);

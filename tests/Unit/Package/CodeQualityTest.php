@@ -59,7 +59,7 @@ final class CodeQualityTest extends TestCase
             'J3 class aliases (only via compat plugin)' => ['/\bJ(Factory|Text|Html|Form|FormField|FormRule|DatabaseDriver|Registry|Route|Uri|Table|Log|Version|Mail|Input)\b/'],
             'JConfig' => ['/\bnew\s+JConfig\b|\buse\s+JConfig\b/'],
             'Factory::getXxx deprecated, removed in 7.0' => ['/Factory::get(Config|Dbo|Document|User|Session|Language|Mailer)\s*\(/'],
-            '$app->input (use getInput())' => ['/->input->|->input;/'],
+            '$app->input (use getInput())' => ['/(\$app|getApplication\(\))->input\b/'],
             'Table::getInstance' => ['/Table::getInstance\s*\(/'],
             'getQuery(true) (use createQuery())' => ['/->getQuery\s*\(\s*true\s*\)/'],
             'Joomla\CMS\Filesystem (removed in J6)' => ['/Joomla\\\\CMS\\\\Filesystem\\\\/'],

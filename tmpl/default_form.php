@@ -5,93 +5,106 @@
  * @author        Mareike Riegel mareike.riegel@ql.de
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
-// no direct access
+
 use Joomla\CMS\Captcha\Captcha;
-use Joomla\CMS\Factory;
-use Joomla\CMS\Language\Text;
-use Joomla\CMS\Plugin\PluginHelper;
-use Joomla\Registry\Registry;
+use Joomla\CMS\Form\FormField;
 use Joomla\CMS\Helper\ModuleHelper;
+use Joomla\CMS\Language\Text;
+use Joomla\Registry\Registry;
 use QlformNamespace\Module\Qlform\Site\Helper\FormProcessor;
 
-defined('_JEXEC') or die;
-
-$objCaptchaEnabled = false;
+\defined('_JEXEC') or die;
 
 /** @var Registry $params */
-/** @var \Joomla\CMS\Form\Form $objForm*/
-/** @var stdClass $module*/
-/** @var bool $boolFieldModuleId*/
-/** @var FormProcessor $objHelper*/
+/** @var \Joomla\CMS\Form\Form $objForm */
+/** @var stdClass $module */
+/** @var bool $boolFieldModuleId */
+/** @var FormProcessor $objHelper */
 /** @var bool $boolShowCaptcha */
-/** @var \Joomla\CMS\Captcha\Captcha|null $objCaptcha */
+/** @var Captcha|null $objCaptcha */
 /** @var int $numModuleId */
+/** @var array|null $array_posts */
 
-$objCaptchaSet = $params->get('captcha', Factory::getApplication()->get('captcha', '0'));
-foreach (PluginHelper::getPlugin('captcha') as $plugin) {
-    if ($objCaptchaSet === $plugin->name) {
-        $objCaptchaEnabled = true;
-        break;
+$isAjax = 1 === (int) $params->get('ajax', 0);
+$labelsWithin = 1 === (int) $params->get('stylesLabelswithin', 0);
+$hasUpload = 1 === (int) $params->get('fileupload_enabled', 0) || 1 === (int) $params->get('fileemail_enabled', 0);
+$formClass = trim($params->get('formclass', '') . ' form-validate');
+$onclick = (1 === (int) $params->get('formBehaviourBeforeSendUse', 0)) ? 'qlformBeforeSend_' . $module->id . '(' . $module->id . ')' : '';
+
+/**
+ * label of a field, [{ and }] can be used for html within labels: {{a href="..."}}link{{/a}}
+ */
+$renderLabel = static function (FormField $field, string $class): string {
+    $label = preg_replace('/class="/', 'class="' . $class . ' ', $field->label, 1, $count);
+    if (0 === $count) {
+        $label = preg_replace('/<label /', '<label class="' . $class . '" ', $label, 1);
     }
-} ?>
+    return str_replace(['{{', '}}'], ['<', '>'], $label);
+};
 
-<form method="post" action="<?= Text::_(htmlspecialchars((string)$params->get('action', ''))); ?>"
+/** labels are shown always for these, even with "labels within fields" */
+$alwaysLabelled = static fn (FormField $field): bool => $objHelper->formControl . '_sendcopy' === trim($field->id)
+    || in_array(strtolower($field->type), ['spacer', 'checkboxes', 'checkbox', 'list', 'radio'], true);
+?>
+<form method="post" action="<?= Text::_(htmlspecialchars((string) $params->get('action', ''))); ?>"
       id="mod_qlform_<?= $module->id; ?>"
-      class="<?= $params->get('formclass', 'form-horizontal'); ?> form-validate" <?php if (1 == $params->get('fileupload_enabled') || 1 == $params->get('fileemail_enabled')) echo ' enctype="multipart/form-data" '; ?>>
-    <?php
-    if (1 == $params->get('addPostToForm') && isset($array_posts) && is_array($array_posts)) : foreach ($array_posts as $k => $v) : ?>
-        <input type="hidden" name="former[<?= $k; ?>]"
-               value="<?= preg_replace("/\"/", "", $v); ?>" /><?php
-    endforeach; endif; ?>
-    <?php if (1 == $params->get('honeypot', 0)) : ?>
-        <div style="display:none;"><input name="JabBerwOcky" type="text" value=""/></div>
+      class="<?= htmlspecialchars($formClass); ?>"<?= $hasUpload ? ' enctype="multipart/form-data"' : ''; ?>>
+    <?php if (1 === (int) $params->get('addPostToForm') && is_array($array_posts ?? null)) : ?>
+        <?php foreach ($array_posts as $k => $v) : ?>
+            <input type="hidden" name="former[<?= htmlspecialchars((string) $k); ?>]" value="<?= str_replace('"', '', (string) $v); ?>"/>
+        <?php endforeach; ?>
     <?php endif; ?>
-    <?php if (1 == $params->get('ajax', 0)) : ?>
+    <?php if (1 === (int) $params->get('honeypot', 0)) : ?>
+        <div hidden aria-hidden="true" style="display:none;">
+            <input name="JabBerwOcky" type="text" value="" tabindex="-1" autocomplete="off"/>
+        </div>
+    <?php endif; ?>
+    <?php if ($isAjax) : ?>
         <input name="qlformAjax" type="hidden" value="1"/>
     <?php endif; ?>
     <input name="formSent" type="hidden" value="1"/>
-    <?php
-    //echo '<pre>';print_r($objForm);die;
-    foreach ($objForm->getFieldsets() as $fieldset):
-        $fields = $objForm->getFieldset($fieldset->name);
-        echo '<fieldset id="' . $fieldset->name . '"';
-        if (isset($fieldset->class)) echo ' class="' . $fieldset->class . '"';
-        echo '>';
-        if (isset($fieldset->label) && '' != $fieldset->label) echo '<legend id="legend' . $fieldset->name . '">' . Text::_($fieldset->label) . '</legend>';
-        foreach ($fields as $field):
-            if ($field->__get('hidden', '') && false !== strpos($field->input, 'MAX_FILE_SIZE')): echo $field->value . '<input type="hidden" name="MAX_FILE_SIZE" value="' . $params->get('fileupload_maxfilesize', 0) . '" />';
-            elseif ($field->__get('hidden', '')): echo $field->__get('input', null);
-            else:
-                ?>
-                <div class="form-group control-group <?= $field->id; ?> <?php if (1 == $params->get('stylesLabelswithin', 0)) echo 'notlabelled'; else echo 'labelled'; ?> <?= $field->class; ?>">
-                    <?php
-                    // print_r($field);
-                    if (1 != $params->get('stylesLabelswithin', 0) || $objHelper->formControl . '_sendcopy' == trim($field->id) || 'spacer' == strtolower($field->type) || 'checkboxes' == strtolower($field->type) || 'list' == strtolower($field->type)):
-                        $label = $field->label;
-                        $label = str_replace('}}', '>', str_replace('{{', '<', preg_replace('/class="/', 'class="control-label ', $label, 1)));
-                        echo $label;
-                    endif; ?>
-                    <div class="controls <?= $field->id; ?>">
-                        <?= preg_replace('/(?<=class=")([^"]*)(span[0-9]{1,2})([^"]*)/', '$1$3', $field->input); ?>
-                    </div>
-                </div>
-            <?php endif;
-        endforeach;
-        echo '</fieldset>';
-    endforeach; ?>
-    <?php
 
-    $onclick = (1 === (int)$params->get('formBehaviourBeforeSendUse', 0)) ? 'qlformBeforeSend_' . $module->id . '(' . $module->id . ')' : '';
-    if ($boolShowCaptcha && $objCaptcha instanceof Captcha) {
-        require ModuleHelper::getLayoutPath('mod_qlform', 'default_captcha');
-    } ?>
-    <div class="submit control-group">
+    <?php foreach ($objForm->getFieldsets() as $fieldset) : ?>
+        <fieldset id="<?= htmlspecialchars($fieldset->name); ?>" class="mb-3<?= isset($fieldset->class) ? ' ' . htmlspecialchars($fieldset->class) : ''; ?>">
+            <?php if (!empty($fieldset->label)) : ?>
+                <legend id="legend<?= htmlspecialchars($fieldset->name); ?>"><?= Text::_($fieldset->label); ?></legend>
+            <?php endif; ?>
+            <?php foreach ($objForm->getFieldset($fieldset->name) as $field) : ?>
+                <?php if ($field->hidden && str_contains($field->input, 'MAX_FILE_SIZE')) : ?>
+                    <?= $field->value; ?><input type="hidden" name="MAX_FILE_SIZE" value="<?= (int) $params->get('fileupload_maxfilesize', 0); ?>"/>
+                <?php elseif ($field->hidden) : ?>
+                    <?= $field->input; ?>
+                <?php elseif ('checkbox' === strtolower($field->type)) : ?>
+                    <?php /* bootstrap 5: label next to the checkbox, inside .form-check */ ?>
+                    <div class="mb-3 control-group <?= $field->id; ?> labelled <?= $field->class; ?>">
+                        <div class="controls <?= $field->id; ?>">
+                            <?= preg_replace('#</div>\s*$#', $renderLabel($field, 'form-check-label') . '</div>', trim($field->input), 1); ?>
+                        </div>
+                    </div>
+                <?php else : ?>
+                    <div class="mb-3 control-group <?= $field->id; ?> <?= $labelsWithin ? 'notlabelled' : 'labelled'; ?> <?= $field->class; ?>">
+                        <?php if (!$labelsWithin || $alwaysLabelled($field)) : ?>
+                            <?= $renderLabel($field, 'form-label'); ?>
+                        <?php endif; ?>
+                        <div class="controls <?= $field->id; ?>">
+                            <?= $field->input; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </fieldset>
+    <?php endforeach; ?>
+
+    <?php if ($boolShowCaptcha && $objCaptcha instanceof Captcha) : ?>
+        <?php require ModuleHelper::getLayoutPath('mod_qlform', 'default_captcha'); ?>
+    <?php endif; ?>
+
+    <div class="submit control-group mb-3">
         <div class="controls">
-            <button class="btn btn-large btn-primary submit <?php if (1 == $params->get('ajax', 0)) echo 'ajax'; ?>" onclick="<?= $onclick; ?>"
-                    type="submit"><?= htmlspecialchars(Text::_((string)$params->get('submit'))); ?></button>
+            <button class="btn btn-primary submit<?= $isAjax ? ' ajax' : ''; ?>"<?= $onclick ? ' onclick="' . $onclick . '"' : ''; ?> type="submit"><?= htmlspecialchars(Text::_((string) $params->get('submit'))); ?></button>
         </div>
     </div>
-    <?php if ($boolFieldModuleId || 1 == $params->get('ajax', 0)) : ?>
+    <?php if ($boolFieldModuleId || $isAjax) : ?>
         <input type="hidden" value="<?= $numModuleId; ?>" name="moduleId"/>
     <?php endif; ?>
 </form>

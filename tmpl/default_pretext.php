@@ -5,10 +5,11 @@
  * @author        Mareike Riegel mareike.riegel@ql.de
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
-// no direct access
-defined('_JEXEC') or die;
+
+\defined('_JEXEC') or die;
+
 /** @var Joomla\Registry\Registry $params */
 ?>
-<div class="pretext">
+<div class="pretext mb-3">
     <?= $params->get('pretext'); ?>
 </div>

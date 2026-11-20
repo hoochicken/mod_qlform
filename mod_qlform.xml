@@ -1048,7 +1048,7 @@
                         name="formclass"
                         type="text"
                         class="btn-group"
-                        default="form-vertical"
+                        default=""
                         label="MOD_QLFORM_STYLES_FORMCLASS_LABEL"
                         description="MOD_QLFORM_STYLES_FORMCLASS_DESC">
                 </field>
