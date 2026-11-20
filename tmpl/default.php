@@ -8,9 +8,9 @@
 // no direct access
 defined('_JEXEC') or die;
 
-/** @var JForm $objForm  */
-/** @var JRegistry $params  */
-/** @var stdClass $params  */
+/** @var \Joomla\CMS\Form\Form $objForm  */
+/** @var \Joomla\Registry\Registry $params  */
+/** @var stdClass $module  */
 use Joomla\CMS\Helper\ModuleHelper;
 
 $sfx = !empty($params->get('moduleclass_sfx')) ? htmlspecialchars($params->get('moduleclass_sfx')) : '';

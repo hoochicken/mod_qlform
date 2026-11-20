@@ -12,19 +12,19 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\Registry\Registry;
 use Joomla\CMS\Helper\ModuleHelper;
-use QlformNamespace\Module\Qlform\Site\Helper\QlformHelper;
+use QlformNamespace\Module\Qlform\Site\Helper\QlformProcessor;
 
 defined('_JEXEC') or die;
 
 $objCaptchaEnabled = false;
 
 /** @var Registry $params */
-/** @var JForm $objForm*/
+/** @var \Joomla\CMS\Form\Form $objForm*/
 /** @var stdClass $module*/
 /** @var bool $boolFieldModuleId*/
-/** @var QlformHelper $objHelper*/
+/** @var QlformProcessor $objHelper*/
 /** @var bool $boolShowCaptcha */
-/** @var JCaptcha $objCaptcha */
+/** @var \Joomla\CMS\Captcha\Captcha|null $objCaptcha */
 /** @var int $numModuleId */
 
 $objCaptchaSet = $params->get('captcha', Factory::getApplication()->get('captcha', '0'));

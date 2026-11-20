@@ -7,12 +7,12 @@
  */
 // no direct access
 use Joomla\CMS\Language\Text;
-use QlformNamespace\Module\Qlform\Site\Helper\QlformHelper;
+use QlformNamespace\Module\Qlform\Site\Helper\QlformProcessor;
 
 defined('_JEXEC') or die;
 /** @var \Joomla\Registry\Registry $params */
 /** @var \Joomla\CMS\Captcha\Captcha $objCaptcha */
-/** @var QlformHelper $objHelper */
+/** @var QlformProcessor $objHelper */
 ?>
 <fieldset id="fieldsetCaptcha">
     <div class="control-group captcha">
