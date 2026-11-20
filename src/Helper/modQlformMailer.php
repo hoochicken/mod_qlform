@@ -9,12 +9,13 @@
 namespace QlformNamespace\Module\Qlform\Site\Helper;
 
 use Exception;
-use JFactory;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Mail\MailerFactoryInterface;
 
-defined('_JEXEC') or die;
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
 class modQlformMailer
 {
@@ -54,7 +55,7 @@ class modQlformMailer
             if ($emaildisplay) {
                 $this->arrMessages[] = $this->mailAsString($message, $mailer);
             }
-            return !is_object($mailer->Send());
+            return true === $mailer->send();
         } catch (Exception $e) {
             $this->arrMessages[] = $e->getMessage();
             return false;
@@ -98,6 +99,6 @@ class modQlformMailer
 
     public function checkEmail(string $str): bool
     {
-        return filter_var($str, FILTER_VALIDATE_EMAIL);
+        return false !== filter_var($str, FILTER_VALIDATE_EMAIL);
     }
 }
