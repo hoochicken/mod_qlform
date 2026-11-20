@@ -6,14 +6,17 @@
  * @license        GNU General Public License version 2 or later; see LICENSE.txt
  */
 namespace QlformNamespace\Module\Qlform\Site\Helper;
-use JDatabaseDriver;
-use Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseFactory;
+use Joomla\Database\DatabaseInterface;
 
-defined('_JEXEC') or die;
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
 class modQlformDatabaseExternal extends modQlformDatabase
 {
     private $params;
+    private ?DatabaseInterface $dbExternal = null;
 
     /**
      * Method for construction darabase params
@@ -30,11 +33,21 @@ class modQlformDatabaseExternal extends modQlformDatabase
     /**
      * Method for construction darabase params
      *
-     * @return  DatabaseDriver true on success, false on failure
+     * @return  DatabaseInterface
      */
     function getDatabase()
     {
-        return JDatabaseDriver::getInstance($this->params);
+        if (null === $this->dbExternal) {
+            $options = $this->params;
+            $driver = (string)($options['driver'] ?? '') ?: 'mysqli';
+            // legacy option value "postgre" => Joomla 6 driver name "pgsql"
+            if ('postgre' === $driver) {
+                $driver = 'pgsql';
+            }
+            $options['driver'] = $driver;
+            $this->dbExternal = (new DatabaseFactory())->getDriver($driver, $options);
+        }
+        return $this->dbExternal;
     }
 
     /**

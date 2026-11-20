@@ -8,7 +8,9 @@
 
 namespace QlformNamespace\Module\Qlform\Site\Helper;
 
-defined('_JEXEC') or die;
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
 
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseDriver;
@@ -16,7 +18,7 @@ use Joomla\Database\DatabaseDriver;
 class modQlformDatabase
 {
 
-    private $db;
+    protected $db;
 
     public function __construct($db)
     {
@@ -31,7 +33,6 @@ class modQlformDatabase
     function getDatabase()
     {
         return $this->db;
-        // return Factory::getContainer()->get('DatabaseDriver');
     }
 
     /**
@@ -78,9 +79,7 @@ class modQlformDatabase
     {
         $db = $this->getDatabase();
         $db->setQuery('SHOW TABLES FROM `' . $database . '`');
-        foreach ($db->loadObjectList() as $k => $v) foreach ($v as $v2) $arr[$k] = $v2;
-        if (is_array($arr) && in_array($table, $arr)) return true;
-        else return false;
+        return in_array($table, $db->loadColumn(), true);
     }
 
     /**
@@ -117,8 +116,7 @@ class modQlformDatabase
      */
     function getDatabaseName()
     {
-        $config = Factory::getConfig();
-        return $config->get('db');
+        return (string)Factory::getApplication()->get('db');
     }
 
     /**
@@ -129,8 +127,7 @@ class modQlformDatabase
      */
     function getPrefix()
     {
-        $config = Factory::getConfig();
-        return $config->get('dbprefix');
+        return (string)Factory::getApplication()->get('dbprefix');
     }
 
     /**
@@ -144,8 +141,7 @@ class modQlformDatabase
      */
     function databaseFieldsObjectToArray($arrFields)
     {
-        foreach ($arrFields as $k => $v) $arr[] = $v->Field;
-        return array_flip($arr);
+        return array_flip(array_column((array)$arrFields, 'Field'));
     }
 
     /**
@@ -159,6 +155,7 @@ class modQlformDatabase
      */
     function objectToArrayOrTheOtherWay($input)
     {
+        $output = $input;
         if (is_object($input)) {
             $output = [];
             foreach ($input as $k => $v) $output[$k] = $v;
