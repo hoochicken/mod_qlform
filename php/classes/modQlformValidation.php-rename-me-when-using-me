@@ -9,11 +9,11 @@
 namespace QlformNamespace\Module\Qlform\Site\Helper;
 
 use Exception;
-use Factory;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\Registry\Registry;
 
-defined('_JEXEC') or die;
+\defined('_JEXEC') or die;
 
 class modQlformValidation
 {
@@ -33,7 +33,7 @@ class modQlformValidation
         $this->module = $module;
         $this->form = $form;
         $formControl = $this->params->get('formControl', 'jform');
-        $this->files = Factory::getApplication()->input->files->get($formControl);
+        $this->files = Factory::getApplication()->getInput()->files->get($formControl);
     }
 
     /**
