@@ -16,7 +16,6 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
-use plgQlformuploaderFiler;
 use QlformNamespace\Module\Qlform\Site\Database\DbConfig;
 use QlformNamespace\Module\Qlform\Site\Database\ExternalFormDatabase;
 use QlformNamespace\Module\Qlform\Site\Database\FormDatabase;
@@ -42,6 +41,8 @@ class FormProcessor
      * (rename *.php-rename-me-when-using-me to *.php to activate)
      */
     public const CUSTOM_CLASSES = ['modQlformSomethingElse', 'modQlformSomethingCompletelyDifferent', 'modQlformValidation', 'modQlformPreprocessData'];
+    /** filer of plugin qlformuploader 3.x (Joomla 6) */
+    private const UPLOADER_FILER_CLASS = 'Hoochicken\\Plugin\\System\\Qlformuploader\\Helper\\Filer';
 
 
     public array $arrMessages = [];
@@ -968,7 +969,7 @@ class FormProcessor
         /*No, you cannot make this work without the plugin.
         The plugin does the upload, not the module.
         But thanks for having a look at my code:-)*/
-        $obj_plgQlformuploaderFiler = new plgQlformuploaderFiler($this->module, $this->params, $this->form);
+        $obj_plgQlformuploaderFiler = $this->createUploaderFiler();
         if (!is_array($this->files)) {
             $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_FILEUPLOAD_FILESARRAYISNOARRAY')];
             return false;
@@ -1022,7 +1023,7 @@ class FormProcessor
         /*No, you cannot make this work without the plugin.
         The plugin does the upload, not the module.
         But thanks for having a look at my code:-)*/
-        $obj_plgQlformuploaderFiler = new plgQlformuploaderFiler($this->module, $this->params, $this->form);
+        $obj_plgQlformuploaderFiler = $this->createUploaderFiler();
 
         if (!is_array($this->files)) {
             $this->arrMessages[] = ['warning' => 1, 'str' => Text::_('MOD_QLFORM_FILEUPLOAD_FILESARRAYISNOARRAY')];
@@ -1076,9 +1077,26 @@ class FormProcessor
      */
     public function loadPlgQlformuploaderFiler(): void
     {
-        if (!class_exists('plgQlformuploaderFiler', false)) {
-            require_once JPATH_PLUGINS . '/system/qlformuploader/php/classes/plgQlformuploaderFiler.php';
+        // qlformuploader 3.x (Joomla 6): autoloaded via its namespace, nothing to load
+        if (class_exists(self::UPLOADER_FILER_CLASS)) {
+            return;
         }
+        // qlformuploader 2.x: legacy class file
+        $legacyFile = JPATH_PLUGINS . '/system/qlformuploader/php/classes/plgQlformuploaderFiler.php';
+        if (!class_exists('plgQlformuploaderFiler', false) && is_file($legacyFile)) {
+            require_once $legacyFile;
+        }
+    }
+
+    /**
+     * the filer of plugin qlformuploader: 3.x namespaced class, 2.x global class plgQlformuploaderFiler
+     * (same public methods)
+     */
+    private function createUploaderFiler(): object
+    {
+        $class = class_exists(self::UPLOADER_FILER_CLASS) ? self::UPLOADER_FILER_CLASS : 'plgQlformuploaderFiler';
+
+        return new $class($this->module, $this->params, $this->form);
     }
 
     /**
