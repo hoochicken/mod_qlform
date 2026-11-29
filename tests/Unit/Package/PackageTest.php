@@ -110,8 +110,8 @@ final class PackageTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+$/', $version);
         $this->assertContains($version, array_map('strval', $update->xpath('//update/version')), '_jupdate has no entry for ' . $version);
-        $this->assertStringContainsString("/$version.zip", (string) $update->xpath('//update/downloads/downloadurl')[0]);
-        $this->assertSame('qlform', (string) $update->update->element);
+        $this->assertStringContainsString("/v$version.zip", (string) $update->xpath('//update/downloads/downloadurl')[0]);
+        $this->assertSame('mod_qlform', (string) $update->update->element);
         $this->assertSame('module', (string) $update->update->type);
 
         $platform = (string) $update->xpath('//update/targetplatform/@version')[0];
